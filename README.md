@@ -29,6 +29,14 @@ The research covers first-order relational dependence with identity, countermode
 
 The cumulative user-supplied Lean transcript reports Lean 4.37.0-rc2, no compilation errors or `sorryAx` dependencies, and linter/deprecation warnings. Reported axiom dependencies are restricted to `propext`, `Classical.choice`, `Quot.sound`, or none. The 1,544 count is a count of axiom-check directives, not a claim of 1,544 novel theorems. The raw transcript is not bundled, the exact Mathlib commit is not known, and the build has not been independently reproduced for this package.
 
+## Update: General individuation audit (6 December 2026)
+
+- [Revised Thomistic uniqueness research note](OIT_Thomistic_Uniqueness_Revision_2.md) — supersedes the restricted-bridge analysis for current discussion.
+- [Standalone GeneralIndividuationAudit Lean module](OIT_General_Individuation_Separation_Audit.lean) — 47 axiom checks.
+- [Cumulative integration fragment](OIT_General_Individuation_Integration.md) — three additional checks.
+
+The supplied cumulative Lean 4.37.0-rc2 output reports all 50 new checks without errors or `sorryAx` dependencies; the reported cumulative count is now 1,594 check directives across the earlier run and new audit. Independent rebuild and exact Mathlib revision remain unverified. The earlier cumulative source and archival PDFs are unchanged.
+
 ## Limitations and review
 
 A countermodel establishes non-entailment relative to the chosen formal premises; it does not establish that the target is false in reality. Formal verification does not establish the truth of the premises, philosophical fidelity, or scholarly novelty. Independent verification, counterexamples, and criticism are welcome.
