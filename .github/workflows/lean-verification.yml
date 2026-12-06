@@ -1,0 +1,79 @@
+name: Lean verification
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '**.lean'
+      - 'lean-toolchain'
+      - '.github/workflows/lean-verification.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lean-verification-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan
+        shell: bash
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Set up compatible Mathlib
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$GITHUB_WORKSPACE/verification-logs"
+          version="$(sed -n 's|^leanprover/lean4:||p' lean-toolchain)"
+          test -n "$version"
+          git clone --depth 1 --branch "$version" https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
+          cd "$RUNNER_TEMP/mathlib"
+          diff -u "$GITHUB_WORKSPACE/lean-toolchain" lean-toolchain
+          git rev-parse HEAD | tee "$GITHUB_WORKSPACE/verification-logs/mathlib-revision.txt"
+          lake env lean --version | tee "$GITHUB_WORKSPACE/verification-logs/lean-version.txt"
+          lake exe cache get
+      - name: Compile each standalone OIT source and check axioms
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          sources=("$GITHUB_WORKSPACE"/OIT*.lean)
+          test "${#sources[@]}" -gt 0
+          status=0
+          cd "$RUNNER_TEMP/mathlib"
+          for source in "${sources[@]}"; do
+            name="$(basename "$source")"
+            log="$GITHUB_WORKSPACE/verification-logs/$name.log"
+            echo "Checking $name"
+            # Restore archived axiom-check commands only in the temporary copy.
+            sed 's/^-- #print axioms /#print axioms /' "$source" > OITVerify.lean
+            sha256sum "$source" >> "$GITHUB_WORKSPACE/verification-logs/source-checksums.txt"
+            if lake env lean OITVerify.lean > "$log" 2>&1; then
+              if grep -Eq "sorryAx|declaration uses 'sorry'" "$log"; then
+                echo "::error::$name contains unverified proof dependencies"
+                status=1
+              else
+                echo "$name: compilation succeeded; no sorryAx reported"
+              fi
+            else
+              echo "::error::$name failed compilation"
+              status=1
+            fi
+            tail -n 25 "$log"
+          done
+          exit "$status"
+      - name: Save complete verification logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oit-verification-logs
+          path: verification-logs/
+          if-no-files-found: warn
