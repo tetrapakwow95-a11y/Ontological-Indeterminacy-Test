@@ -197,10 +197,14 @@ theorem two_labels (x : Obligation) :
   · exact Or.inr rfl
 
 theorem number_gain : NumberGain T N := by
-  simp [NumberGain, T, N]
+  change (Obligation.number ≠ Obligation.bridge) ∧
+    (Obligation.number = Obligation.number)
+  exact ⟨by decide, rfl⟩
 
 theorem bridge_not_number : Obligation.bridge ∈ T ∧ Obligation.bridge ∉ N := by
-  simp [T, N]
+  change (Obligation.bridge = Obligation.bridge) ∧
+    (Obligation.bridge ≠ Obligation.number)
+  exact ⟨rfl, by decide⟩
 
 theorem burdens_incomparable : ¬ T ⊆ N ∧ ¬ N ⊆ T := by
   exact ⟨fun h => bridge_not_number.2 (h bridge_not_number.1),
@@ -229,7 +233,8 @@ theorem number_gain_not_strong_robust : NumberGain T N ∧ ¬ StrongRobustStrict
         (lex_strict_monotone _ _ (fun x => (two_labels x).symm))).1)⟩
 
 theorem supported_number_gain : NumberGain TSupported N := by
-  simp [NumberGain, TSupported, N]
+  change (¬ False) ∧ (Obligation.number = Obligation.number)
+  exact ⟨fun h => h, rfl⟩
 
 theorem supported_robust_strict : StrongRobustStrict TSupported N := by
   apply proper_inclusion_strict
