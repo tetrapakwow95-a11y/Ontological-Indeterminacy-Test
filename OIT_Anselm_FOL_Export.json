@@ -1,0 +1,11 @@
+{
+  "maxDef": "(all x (maximal(x) <-> (conceivable(x) & (-(exists y (greater(y,x) & conceivable(y)))))))",
+  "uniqDef": "(all x (unique_max(x) <-> (maximal(x) & (all y (maximal(y) -> (y=x))))))",
+  "goal": "(exists x (unique_max(x) & real_exists(x)))",
+  "denotes": "(exists x unique_max(x))",
+  "connected": "(all x (all y (greater(x,y) | (greater(y,x) | (x=y)))))",
+  "p1": "(exists x maximal(x))",
+  "weak": "((-(exists x (unique_max(x) & real_exists(x)))) -> (all x (unique_max(x) -> (exists y (greater(y,x) & conceivable(y))))))",
+  "strong": "((-(exists x (unique_max(x) & real_exists(x)))) -> (exists x (unique_max(x) & (exists y (greater(y,x) & conceivable(y))))))",
+  "old": "(all x ((unique_max(x) & (-real_exists(x))) -> (exists y (greater(y,x) & conceivable(y)))))"
+}
