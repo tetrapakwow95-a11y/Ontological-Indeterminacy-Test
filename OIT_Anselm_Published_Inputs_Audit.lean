@@ -537,3 +537,173 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.b_c_completion_agree
 #print axioms OIT.AnselmPublishedInputs.aliased_core
 #print axioms OIT.AnselmPublishedInputs.aliased_b_no_c_completion
+
+
+/-! Fresh auxiliary identity. Keep all old elements embedded, all old
+Object/Relation1 truth values and all old Ex1/Ex2 tuples. Change the
+interpretation of the identity CONSTANT to the fresh non-object element,
+and permit a new Is_the interpretation. This is not a model extension
+in the full original signature, nor a claim about the full historical
+description logic. It is a controlled change of auxiliary vocabulary
+with exact preservation of the object fragment.
+-/
+namespace OIT.AnselmPublishedInputs
+
+def FreshLift (m : Signature D) : Signature (Option D) where
+  obj := fun
+    | none => False
+    | some x => m.obj x
+  rel1 := fun
+    | none => False
+    | some r => m.rel1 r
+  ex1 := fun r x =>
+    match r, x with
+    | some a, some b => m.ex1 a b
+    | _, _ => False
+  ex2 := fun r x y =>
+    match r, x, y with
+    | none, a, b => a = b
+    | some a, some b, some c => m.ex2 a b c
+    | _, _, _ => False
+  isThe := fun r x =>
+    match r, x with
+    | some a, some b => m.isThe a b
+    | _, _ => False
+  noneGreater := some m.noneGreater
+  conceivable := some m.conceivable
+  greaterThan := some m.greaterThan
+  existence := some m.existence
+  identity := none
+
+theorem fresh_not_object (m : Signature D) :
+    ¬ (FreshLift m).obj none := fun h => h
+
+theorem fresh_preserves_old (m : Signature D) :
+    (∀ x, (FreshLift m).obj (some x) ↔ m.obj x) ∧
+    (∀ r, (FreshLift m).rel1 (some r) ↔ m.rel1 r) ∧
+    (∀ r x, (FreshLift m).ex1 (some r) (some x) ↔ m.ex1 r x) ∧
+    (∀ r x y, (FreshLift m).ex2 (some r) (some x) (some y) ↔
+      m.ex2 r x y) := by
+  exact ⟨fun _ => Iff.rfl, fun _ => Iff.rfl,
+    fun _ _ => Iff.rfl, fun _ _ _ => Iff.rfl⟩
+
+def freshObjectEquiv (m : Signature D) :
+    {x : D // m.obj x} ≃ {x : Option D // (FreshLift m).obj x} where
+  toFun x := ⟨some x.1, x.2⟩
+  invFun x := match x with
+    | ⟨none, h⟩ => False.elim h
+    | ⟨some y, h⟩ => ⟨y, h⟩
+  left_inv := by
+    rintro ⟨x, hx⟩
+    rfl
+  right_inv := by
+    rintro ⟨x, hx⟩
+    cases x with
+    | none => exact False.elim hx
+    | some x => rfl
+
+theorem fresh_gw_some (m : Signature D) (x : D) :
+    GW (FreshLift m) (some x) ↔ GW m x := by
+  constructor
+  · rintro ⟨y, ho, hg, hc⟩
+    cases y with
+    | none => exact False.elim ho
+    | some y => exact ⟨y, ho, hg, hc⟩
+  · rintro ⟨y, ho, hg, hc⟩
+    exact ⟨some y, ho, hg, hc⟩
+
+theorem fresh_defmax_iff (m : Signature D) :
+    DefMax (FreshLift m) ↔ DefMax m := by
+  constructor
+  · intro h x hx
+    have h' := h (some x) hx
+    change (m.ex1 m.noneGreater x ↔
+      m.ex1 m.conceivable x ∧ ¬ GW (FreshLift m) (some x)) at h'
+    rw [fresh_gw_some] at h'
+    exact h'
+  · intro h x hx
+    cases x with
+    | none => exact False.elim hx
+    | some x =>
+      change m.ex1 m.noneGreater x ↔
+        m.ex1 m.conceivable x ∧ ¬ GW (FreshLift m) (some x)
+      rw [fresh_gw_some]
+      exact h x hx
+
+theorem fresh_unique_some (m : Signature D) (x : D) :
+    UniqueMax (FreshLift m) (some x) ↔ UniqueMax m x := by
+  constructor
+  · rintro ⟨hx, hu⟩
+    refine ⟨hx, ?_⟩
+    intro y hy
+    exact Option.some.inj (hu (some y) hy)
+  · rintro ⟨hx, hu⟩
+    refine ⟨hx, ?_⟩
+    intro y hy
+    cases y with
+    | none => exact False.elim hy.1
+    | some y => exact congrArg some (hu y hy)
+
+theorem fresh_common_goal_iff (m : Signature D) :
+    CommonGoal (FreshLift m) ↔ CommonGoal m := by
+  constructor
+  · rintro ⟨x, hx, he⟩
+    cases x with
+    | none => exact False.elim hx.1.1
+    | some x =>
+      exact ⟨x, (fresh_unique_some m x).mp hx, he⟩
+  · rintro ⟨x, hx, he⟩
+    exact ⟨some x, (fresh_unique_some m x).mpr hx, he⟩
+
+theorem fresh_core_iff (m : Signature D) :
+    SharedCore (FreshLift m) ↔ SharedCore m := by
+  constructor
+  · intro h
+    exact ⟨(fresh_defmax_iff m).mp h.1, h.2.1,
+      (fresh_common_goal_iff m).mp h.2.2⟩
+  · intro h
+    exact ⟨(fresh_defmax_iff m).mpr h.1, h.2.1,
+      (fresh_common_goal_iff m).mpr h.2.2⟩
+
+theorem fresh_bridge (m : Signature D) : Bridge (FreshLift m) := by
+  intro x y _
+  exact Iff.rfl
+
+theorem fresh_c_projection_exact (m : Signature D) :
+    (∃ d : Option D → Option D → Prop,
+      CTheory (WithDescription (FreshLift m) d)) ↔ SharedCore m := by
+  rw [c_projection_exact, fresh_core_iff]
+  exact ⟨fun h => h.1, fun h => ⟨h, fresh_bridge m⟩⟩
+
+-- Main negative novelty diagnostic: the B/C projection gap vanishes
+-- if a fresh non-object relation code and description completion are
+-- allowed. This does NOT preserve sentences referring to the old
+-- denotation of identity or to the size of the entire ambient domain.
+theorem b_iff_fresh_c (m : Signature D) :
+    (∃ d : D → D → Prop, ∃ g, BTheory (WithDescription m d) g) ↔
+    (∃ d : Option D → Option D → Prop,
+      CTheory (WithDescription (FreshLift m) d)) := by
+  rw [b_projection_exact, fresh_c_projection_exact]
+
+theorem aliased_has_fresh_c :
+    (¬ ∃ R d : Bool → Bool → Prop,
+      CTheory (WithDescription (WithIdentitySlice AliasedIdentity R) d)) ∧
+    (∃ d : Option Bool → Option Bool → Prop,
+      CTheory (WithDescription (FreshLift AliasedIdentity) d)) := by
+  exact ⟨aliased_b_no_c_completion.2,
+    (b_iff_fresh_c AliasedIdentity).mp aliased_b_no_c_completion.1⟩
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.fresh_not_object
+#print axioms OIT.AnselmPublishedInputs.fresh_preserves_old
+#print axioms OIT.AnselmPublishedInputs.freshObjectEquiv
+#print axioms OIT.AnselmPublishedInputs.fresh_gw_some
+#print axioms OIT.AnselmPublishedInputs.fresh_defmax_iff
+#print axioms OIT.AnselmPublishedInputs.fresh_unique_some
+#print axioms OIT.AnselmPublishedInputs.fresh_common_goal_iff
+#print axioms OIT.AnselmPublishedInputs.fresh_core_iff
+#print axioms OIT.AnselmPublishedInputs.fresh_bridge
+#print axioms OIT.AnselmPublishedInputs.fresh_c_projection_exact
+#print axioms OIT.AnselmPublishedInputs.b_iff_fresh_c
+#print axioms OIT.AnselmPublishedInputs.aliased_has_fresh_c
