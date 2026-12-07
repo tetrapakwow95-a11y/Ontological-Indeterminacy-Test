@@ -1,0 +1,449 @@
+{
+  "protocol": "OIT third review cycle IV / independent published package comparison",
+  "package": "RoughSets",
+  "packageVersion": "1.3.8",
+  "rVersion": "R version 4.4.3 (2025-02-28)",
+  "jsonliteVersion": "2.0.0",
+  "configurations": 10,
+  "rowComparisons": 62,
+  "localVerdictsCompared": 32,
+  "allChecksPassed": true,
+  "results": [
+    {
+      "case": "Aquinas: perfection and uniqueness",
+      "activeMask": 0,
+      "rows": 5,
+      "localVerdictsCompared": 2,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "separation",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "universalBlockAdapter": true
+    },
+    {
+      "case": "Aquinas: perfection and uniqueness",
+      "activeMask": 1,
+      "rows": 5,
+      "localVerdictsCompared": 2,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "separation",
+          "oit": "positive",
+          "roughsets": "positive"
+        }
+      ],
+      "lowerPositive": [
+        4,
+        5
+      ],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Hegel: reciprocity and mediation",
+      "activeMask": 0,
+      "rows": 9,
+      "localVerdictsCompared": 4,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "left",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "right",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "both",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "universalBlockAdapter": true
+    },
+    {
+      "case": "Hegel: reciprocity and mediation",
+      "activeMask": 1,
+      "rows": 9,
+      "localVerdictsCompared": 4,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "left",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "right",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "both",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Hegel: reciprocity and mediation",
+      "activeMask": 2,
+      "rows": 9,
+      "localVerdictsCompared": 4,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "left",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "right",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "both",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Hegel: reciprocity and mediation",
+      "activeMask": 3,
+      "rows": 9,
+      "localVerdictsCompared": 4,
+      "verdicts": [
+        {
+          "criterion": "base",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "left",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "right",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "both",
+          "oit": "positive",
+          "roughsets": "positive"
+        }
+      ],
+      "lowerPositive": 9,
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Symmetric three-criterion control",
+      "activeMask": 0,
+      "rows": 4,
+      "localVerdictsCompared": 3,
+      "verdicts": [
+        {
+          "criterion": "weak",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "positive",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "negative",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "universalBlockAdapter": true
+    },
+    {
+      "case": "Symmetric three-criterion control",
+      "activeMask": 1,
+      "rows": 4,
+      "localVerdictsCompared": 3,
+      "verdicts": [
+        {
+          "criterion": "weak",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "positive",
+          "oit": "positive",
+          "roughsets": "positive"
+        },
+        {
+          "criterion": "negative",
+          "oit": "open",
+          "roughsets": "open"
+        }
+      ],
+      "lowerPositive": 3,
+      "upperPositive": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "lowerNegative": [],
+      "upperNegative": [
+        1,
+        2,
+        4
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Symmetric three-criterion control",
+      "activeMask": 2,
+      "rows": 4,
+      "localVerdictsCompared": 3,
+      "verdicts": [
+        {
+          "criterion": "weak",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "positive",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "negative",
+          "oit": "negative",
+          "roughsets": "negative"
+        }
+      ],
+      "lowerPositive": [],
+      "upperPositive": [
+        1,
+        2,
+        3
+      ],
+      "lowerNegative": 4,
+      "upperNegative": [
+        1,
+        2,
+        3,
+        4
+      ],
+      "universalBlockAdapter": false
+    },
+    {
+      "case": "Symmetric three-criterion control",
+      "activeMask": 3,
+      "rows": 4,
+      "localVerdictsCompared": 3,
+      "verdicts": [
+        {
+          "criterion": "weak",
+          "oit": "open",
+          "roughsets": "open"
+        },
+        {
+          "criterion": "positive",
+          "oit": "positive",
+          "roughsets": "positive"
+        },
+        {
+          "criterion": "negative",
+          "oit": "negative",
+          "roughsets": "negative"
+        }
+      ],
+      "lowerPositive": 3,
+      "upperPositive": [
+        1,
+        2,
+        3
+      ],
+      "lowerNegative": 4,
+      "upperNegative": [
+        1,
+        2,
+        4
+      ],
+      "universalBlockAdapter": false
+    }
+  ],
+  "limitations": [
+    "Bounded proxies and synthetic control, not exhaustive FOL model classes.",
+    "Empty admission is guarded by the JS benchmark; no empty table is sent to RoughSets.",
+    "Zero active observations use a constant condition column.",
+    "This checks agreement with an independent software implementation, not independent peer review, philosophical validity, novelty or superiority."
+  ]
+}
