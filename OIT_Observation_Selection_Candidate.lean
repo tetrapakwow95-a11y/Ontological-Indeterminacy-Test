@@ -3176,3 +3176,201 @@ end OIT.RoughSetRepresentation
 #print axioms OIT.RoughSetRepresentation.converse_agreement
 #print axioms OIT.RoughSetRepresentation.converse_cell_exact
 #print axioms OIT.RoughSetRepresentation.converse_positive_exact
+
+
+/-!
+Review revision III: model-class restriction and sampling fidelity.
+A live restriction preserves counterexamples in the upward direction,
+but positive verdicts may fail to transfer. Exact local verdicts for
+a fixed target require preservation of both existential polarities.
+The bounded natural-number example is a model-class sampling example,
+not a theorem that every first-order sentence has a finite model.
+-/
+namespace OIT.ModelClassRestriction
+
+open OIT.UnifiedFramework (Baseline Cell Positive Open Possible Robust)
+
+variable {C I W : Type}
+
+def restrict (b : Baseline C I W) (keep : C → W → Prop)
+    (live : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w) :
+    Baseline C I W where
+  admit := b.admit
+  evidence := b.evidence
+  active := b.active
+  models := fun c w => b.models c w ∧ keep c w
+  live := live
+
+theorem cell_subset (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (w : W) :
+    Cell (restrict b keep h) c w → Cell b c w := by
+  rintro ⟨d, hd, he, hw, _⟩
+  exact ⟨d, hd, he, hw⟩
+
+theorem positive_down (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (q : W → Prop) :
+    Positive b c q → Positive (restrict b keep h) c q := by
+  intro hp
+  exact ⟨hp.1, fun w hw => hp.2 w (cell_subset b keep h c w hw)⟩
+
+theorem open_up (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (q : W → Prop) :
+    Open (restrict b keep h) c q → Open b c q := by
+  rintro ⟨hc, ⟨x, hx, hp⟩, ⟨y, hy, hn⟩⟩
+  exact ⟨hc, ⟨x, cell_subset b keep h c x hx, hp⟩,
+    ⟨y, cell_subset b keep h c y hy, hn⟩⟩
+
+theorem possible_down (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (q : W → Prop) :
+    Possible b q → Possible (restrict b keep h) q := by
+  rintro ⟨c, hc⟩
+  exact ⟨c, positive_down b keep h c q hc⟩
+
+theorem robust_down (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (q : W → Prop) :
+    Robust b q → Robust (restrict b keep h) q := by
+  rintro ⟨hl, hr⟩
+  exact ⟨hl, fun c hc => positive_down b keep h c q (hr c hc)⟩
+
+def Witness (b : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  ∃ w, Cell b c w ∧ q w
+
+theorem positive_no_counter (b : Baseline C I W) (c : C)
+    (hc : b.admit c) (q : W → Prop) :
+    Positive b c q ↔ ¬ Witness b c (fun w => ¬ q w) := by
+  classical
+  constructor
+  · intro hp
+    rintro ⟨w, hw, hn⟩
+    exact hn (hp.2 w hw)
+  · intro hn
+    refine ⟨hc, ?_⟩
+    intro w hw
+    by_contra hq
+    exact hn ⟨w, hw, hq⟩
+
+theorem witness_up (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (q : W → Prop) :
+    Witness (restrict b keep h) c q → Witness b c q := by
+  rintro ⟨w, hw, hq⟩
+  exact ⟨w, cell_subset b keep h c w hw, hq⟩
+
+theorem positive_transfer_iff (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (hc : b.admit c) (q : W → Prop) :
+    (Positive (restrict b keep h) c q → Positive b c q) ↔
+    (Witness b c (fun w => ¬ q w) →
+      Witness (restrict b keep h) c (fun w => ¬ q w)) := by
+  classical
+  constructor
+  · intro ht hw
+    by_contra hn
+    have hp := (positive_no_counter (restrict b keep h) c hc q).mpr hn
+    exact ((positive_no_counter b c hc q).mp (ht hp)) hw
+  · intro ht hp
+    apply (positive_no_counter b c hc q).mpr
+    intro hw
+    exact ((positive_no_counter (restrict b keep h) c hc q).mp hp) (ht hw)
+
+def Covers (b s : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  (Witness b c q → Witness s c q) ∧
+  (Witness b c (fun w => ¬ q w) → Witness s c (fun w => ¬ q w))
+
+theorem coverage_exact (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (hc : b.admit c) (q : W → Prop) :
+    Covers b (restrict b keep h) c q ↔
+      ((Positive (restrict b keep h) c q ↔ Positive b c q) ∧
+      (Positive (restrict b keep h) c (fun w => ¬ q w) ↔
+        Positive b c (fun w => ¬ q w))) := by
+  classical
+  let s := restrict b keep h
+  have nn (t : Baseline C I W) :
+      Witness t c (fun w => ¬ ¬ q w) ↔ Witness t c q := by
+    constructor
+    · rintro ⟨w, hw, hn⟩
+      exact ⟨w, hw, Classical.byContradiction hn⟩
+    · rintro ⟨w, hw, hp⟩
+      exact ⟨w, hw, fun hn => hn hp⟩
+  constructor
+  · rintro ⟨hy, hn⟩
+    refine ⟨⟨(positive_transfer_iff b keep h c hc q).mpr hn,
+      positive_down b keep h c q⟩, ?_⟩
+    refine ⟨(positive_transfer_iff b keep h c hc (fun w => ¬ q w)).mpr ?_,
+      positive_down b keep h c (fun w => ¬ q w)⟩
+    intro hw
+    exact (nn s).mpr (hy ((nn b).mp hw))
+  · rintro ⟨hp, hn⟩
+    refine ⟨?_, (positive_transfer_iff b keep h c hc q).mp hp.mp⟩
+    intro hw
+    have ht := (positive_transfer_iff b keep h c hc (fun w => ¬ q w)).mp hn.mp
+    exact (nn s).mp (ht ((nn b).mpr hw))
+
+theorem coverage_open_exact (b : Baseline C I W) (keep : C → W → Prop)
+    (h : ∀ c, b.admit c → ∃ w, b.models c w ∧ keep c w)
+    (c : C) (q : W → Prop)
+    (cov : Covers b (restrict b keep h) c q) :
+    Open (restrict b keep h) c q ↔ Open b c q := by
+  constructor
+  · exact open_up b keep h c q
+  · intro ho
+    exact ⟨ho.1, cov.1 ho.2.1, cov.2 ho.2.2⟩
+
+namespace BoundedExample
+
+def full : Baseline Unit Unit Nat where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ _ => True
+  live := fun _ _ => ⟨0, True.intro⟩
+
+def bounded (n : Nat) : Baseline Unit Unit Nat :=
+  restrict full (fun _ w => w ≤ n)
+    (fun _ _ => ⟨0, True.intro, Nat.zero_le n⟩)
+
+def target (n : Nat) (w : Nat) : Prop := w ≤ n
+
+theorem bounded_positive (n : Nat) : Positive (bounded n) () (target n) := by
+  refine ⟨True.intro, ?_⟩
+  rintro w ⟨d, hd, he, hw⟩
+  exact hw.2
+
+theorem full_open (n : Nat) : Open full () (target n) := by
+  refine ⟨True.intro, ⟨0, ⟨(), True.intro, ?_, True.intro⟩, Nat.zero_le n⟩,
+    ⟨n+1, ⟨(), True.intro, ?_, True.intro⟩, ?_⟩⟩
+  · intro i hi
+    exact Iff.rfl
+  · intro i hi
+    exact Iff.rfl
+  · unfold target
+    omega
+
+theorem every_bound_can_miss (n : Nat) :
+    Positive (bounded n) () (target n) ∧ Open full () (target n) ∧
+    ¬ Positive full () (target n) :=
+  ⟨bounded_positive n, full_open n,
+    OIT.UnifiedFramework.open_blocks_positive full () (target n) (full_open n)⟩
+
+end BoundedExample
+end OIT.ModelClassRestriction
+
+#print axioms OIT.ModelClassRestriction.cell_subset
+#print axioms OIT.ModelClassRestriction.positive_down
+#print axioms OIT.ModelClassRestriction.open_up
+#print axioms OIT.ModelClassRestriction.possible_down
+#print axioms OIT.ModelClassRestriction.robust_down
+#print axioms OIT.ModelClassRestriction.positive_no_counter
+#print axioms OIT.ModelClassRestriction.witness_up
+#print axioms OIT.ModelClassRestriction.positive_transfer_iff
+#print axioms OIT.ModelClassRestriction.coverage_exact
+#print axioms OIT.ModelClassRestriction.coverage_open_exact
+#print axioms OIT.ModelClassRestriction.BoundedExample.bounded_positive
+#print axioms OIT.ModelClassRestriction.BoundedExample.full_open
+#print axioms OIT.ModelClassRestriction.BoundedExample.every_bound_can_miss
