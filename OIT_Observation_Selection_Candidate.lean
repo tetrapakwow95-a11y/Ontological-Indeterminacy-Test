@@ -1681,7 +1681,7 @@ theorem no_obs_exact (b : Baseline C I W) (c : C) (q : W → Prop) :
     refine ⟨hc, ?_⟩
     intro d hd
     obtain ⟨i, hi, _⟩ := hh d hd
-    exact Finset.not_mem_empty i hi
+    simp at hi
   · rintro ⟨hc, hn⟩
     exact ⟨hc, fun d hd => False.elim (hn d hd)⟩
 
@@ -1778,14 +1778,14 @@ namespace Example
 open OIT.GeneralIndividuationAudit
 open OIT.ComparativeMetaphysics
 
-abbrev W := Profile (Fin 4)
+abbrev ObsWorld : Type := Profile (Fin 4)
 
-def recon (c : Fin 3) (m : W) : Prop :=
+def recon (c : Fin 3) (m : ObsWorld) : Prop :=
   ThomasBase m ∧ (c = 0 → Pstar m)
 
-def target (m : W) : Prop := Unique m
+def target (m : ObsWorld) : Prop := Unique m
 
-def baseline : Baseline (Fin 3) (Fin 3) W where
+def baseline : Baseline (Fin 3) (Fin 3) ObsWorld where
   admit := fun _ => True
   evidence := fun i c => c = i
   active := fun _ => True
