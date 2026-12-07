@@ -1,0 +1,50 @@
+name: OIT Anselm external prover comparison
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'OIT_Anselm_Prover9_Comparison.py'
+      - '.github/workflows/anselm-prover9.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install published LADR 2009-11A
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/ladr"
+          curl --fail --location --retry 3 https://www.cs.unm.edu/~mccune/mace4/download/LADR-2009-11A.tar.gz -o "$RUNNER_TEMP/ladr.tar.gz"
+          tar -xzf "$RUNNER_TEMP/ladr.tar.gz" -C "$RUNNER_TEMP/ladr" --strip-components=1
+          cd "$RUNNER_TEMP/ladr"
+          make all CC='gcc -fcommon -std=gnu89'
+          test -x bin/prover9
+          test -x bin/mace4
+          echo "$RUNNER_TEMP/ladr/bin" >> "$GITHUB_PATH"
+      - name: Fetch authors' archived and corrected input files
+        run: |
+          set -euo pipefail
+          mkdir -p anselm-comparison
+          curl --fail --location --retry 3 https://mally.stanford.edu/cm/ontological-argument/old/ontological.in -o anselm-comparison/source-B.in
+          curl --fail --location --retry 3 https://mally.stanford.edu/cm/ontological-argument/ontological.in -o anselm-comparison/source-C.in
+          sha256sum anselm-comparison/source-*.in > anselm-comparison/published-input-sha256.txt
+          sha256sum "$RUNNER_TEMP/ladr.tar.gz" > anselm-comparison/ladr-source-sha256.txt
+      - name: Run published and shared object-domain comparisons
+        run: |
+          set -euo pipefail
+          python3 OIT_Anselm_Prover9_Comparison.py anselm-comparison/source-B.in anselm-comparison/source-C.in
+      - name: Preserve input, proof and model logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oit-anselm-prover9-comparison
+          path: anselm-comparison/
+          if-no-files-found: warn
