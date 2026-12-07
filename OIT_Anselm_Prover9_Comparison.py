@@ -9,6 +9,7 @@ import pathlib
 import subprocess
 import hashlib
 import shutil
+import re
 import sys
 
 OUT = pathlib.Path("anselm-comparison")
@@ -48,10 +49,14 @@ def execute(name, executable, args, data, expected):
         code = -999
     (OUT / (name + ".out")).write_text(log)
     # Proof/model markers, not absence of output or timeout, are the evidence.
-    proof = "THEOREM PROVED" in log or "THEOREM PROVED" in log.upper()
-    model = "interpretation(" in log and ("MODEL" in log.upper() or "model" in log)
+    proof = executable == "prover9" and code == 0 and "THEOREM PROVED" in log.upper()
+    model = executable == "mace4" and code == 0 and bool(
+        re.search(r"(?m)^\s*interpretation\s*\(", log))
     status = "proof" if proof else "model" if model else "unknown"
+    print(f"{name}: {status} (exit={code})", flush=True)
     if expected != status:
+        print("INPUT:\n" + data.decode(errors="replace"), flush=True)
+        print("OUTPUT:\n" + log[-16000:], flush=True)
         raise RuntimeError(f"{name}: expected {expected}, observed {status}; exit={code}")
     return {"name":name,"engine":executable,"result":status,"exit":code,
             "inputSHA256":hashlib.sha256(data).hexdigest()}
@@ -59,7 +64,7 @@ def execute(name, executable, args, data, expected):
 def prove(name, premises, goal=GOAL):
     return execute(name,"prover9",["-t","30"],document(premises,goal).encode(),"proof")
 def model(name, premises):
-    return execute(name,"mace4",["-c","-N","4","-p","1","-t","30"],
+    return execute(name,"mace4",["-c","-N","4","-P","1","-p","0","-m","1","-t","30"],
                    document(premises).encode(),"model")
 
 def main():
