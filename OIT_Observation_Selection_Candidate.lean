@@ -3001,3 +3001,175 @@ end OIT.NonVacuityAudit
 #print axioms OIT.NonVacuityAudit.empty_uniform_regression
 #print axioms OIT.NonVacuityAudit.empty_admission_regression
 #print axioms OIT.NonVacuityAudit.empty_model_regression
+
+
+/-!
+Review revision II: exact Pawlak rough-set representation of the existing
+UnifiedFramework baseline. This verifies an established mathematical
+representation, not a claim of novelty. The carrier consists of admitted
+criterion/model pairs; liveness is used to represent every admitted center.
+-/
+namespace OIT.RoughSetRepresentation
+
+open OIT.CentralMetaTheorem (Agree)
+open OIT.UnifiedFramework (Baseline Cell Positive Open Possible Robust)
+
+variable {C I W : Type}
+
+structure Point (b : Baseline C I W) where
+  criterion : C
+  world : W
+  admitted : b.admit criterion
+  satisfies : b.models criterion world
+
+def related (b : Baseline C I W) (u v : Point b) : Prop :=
+  Agree b.evidence b.active u.criterion v.criterion
+
+theorem related_equivalence (b : Baseline C I W) :
+    Equivalence (related b) := by
+  constructor
+  · intro u i hi
+    exact Iff.rfl
+  · intro u v h i hi
+    exact (h i hi).symm
+  · intro u v t h₁ h₂ i hi
+    exact (h₁ i hi).trans (h₂ i hi)
+
+def Lower (b : Baseline C I W) (X : Point b → Prop) (u : Point b) : Prop :=
+  ∀ v, related b u v → X v
+
+def Upper (b : Baseline C I W) (X : Point b → Prop) (u : Point b) : Prop :=
+  ∃ v, related b u v ∧ X v
+
+def Lift (b : Baseline C I W) (q : W → Prop) (u : Point b) : Prop :=
+  q u.world
+
+theorem projection_exact (b : Baseline C I W) (u : Point b) (w : W) :
+    Cell b u.criterion w ↔ ∃ v : Point b, related b u v ∧ v.world = w := by
+  constructor
+  · rintro ⟨d, hd, he, hw⟩
+    exact ⟨⟨d, w, hd, hw⟩, he, rfl⟩
+  · rintro ⟨v, hv, he⟩
+    exact ⟨v.criterion, v.admitted, hv, he ▸ v.satisfies⟩
+
+theorem positive_lower_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
+    Positive b u.criterion q ↔ Lower b (Lift b q) u := by
+  constructor
+  · intro h v hv
+    exact h.2 v.world ⟨v.criterion, v.admitted, hv, v.satisfies⟩
+  · intro h
+    refine ⟨u.admitted, ?_⟩
+    intro w hw
+    obtain ⟨v, hv, he⟩ := (projection_exact b u w).mp hw
+    have hq : q v.world := h v hv
+    exact he ▸ hq
+
+theorem negative_lower_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
+    Positive b u.criterion (fun w => ¬ q w) ↔
+      Lower b (fun v => ¬ Lift b q v) u :=
+  positive_lower_exact b u (fun w => ¬ q w)
+
+theorem upper_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
+    Upper b (Lift b q) u ↔ ∃ w, Cell b u.criterion w ∧ q w := by
+  constructor
+  · rintro ⟨v, hv, hq⟩
+    exact ⟨v.world, ⟨v.criterion, v.admitted, hv, v.satisfies⟩, hq⟩
+  · rintro ⟨w, hw, hq⟩
+    obtain ⟨v, hv, he⟩ := (projection_exact b u w).mp hw
+    exact ⟨v, hv, he.symm ▸ hq⟩
+
+theorem open_boundary_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
+    Open b u.criterion q ↔ Upper b (Lift b q) u ∧ ¬ Lower b (Lift b q) u := by
+  classical
+  constructor
+  · intro h
+    refine ⟨(upper_exact b u q).mpr h.2.1, ?_⟩
+    intro hl
+    obtain ⟨w, hw, hn⟩ := h.2.2
+    have hp := (positive_lower_exact b u q).mpr hl
+    exact hn (hp.2 w hw)
+  · rintro ⟨hu, hn⟩
+    refine ⟨u.admitted, (upper_exact b u q).mp hu, ?_⟩
+    by_contra h
+    apply hn
+    apply (positive_lower_exact b u q).mp
+    refine ⟨u.admitted, ?_⟩
+    intro w hw
+    by_contra hq
+    exact h ⟨w, hw, hq⟩
+
+theorem possible_lower_nonempty (b : Baseline C I W) (q : W → Prop) :
+    Possible b q ↔ ∃ u : Point b, Lower b (Lift b q) u := by
+  constructor
+  · rintro ⟨c, hc⟩
+    obtain ⟨w, hw⟩ := b.live c hc.1
+    let u : Point b := ⟨c, w, hc.1, hw⟩
+    exact ⟨u, (positive_lower_exact b u q).mp hc⟩
+  · rintro ⟨u, hu⟩
+    exact ⟨u.criterion, (positive_lower_exact b u q).mpr hu⟩
+
+theorem robust_lower_full (b : Baseline C I W) (q : W → Prop) :
+    Robust b q ↔ Nonempty (Point b) ∧ ∀ u : Point b, Lower b (Lift b q) u := by
+  constructor
+  · rintro ⟨⟨c, hc⟩, h⟩
+    obtain ⟨w, hw⟩ := b.live c hc
+    exact ⟨⟨⟨c, w, hc, hw⟩⟩, fun u =>
+      (positive_lower_exact b u q).mp (h u.criterion u.admitted)⟩
+  · rintro ⟨⟨u⟩, h⟩
+    refine ⟨⟨u.criterion, u.admitted⟩, ?_⟩
+    intro c hc
+    obtain ⟨w, hw⟩ := b.live c hc
+    let v : Point b := ⟨c, w, hc, hw⟩
+    exact (positive_lower_exact b v q).mpr (h v)
+
+-- Converse: arbitrary equivalence spaces can be encoded by active
+-- observations indexed by the elements of the space.
+variable {U : Type}
+
+def fromEquivalence (R : U → U → Prop) : Baseline U U U where
+  admit := fun _ => True
+  evidence := R
+  active := fun _ => True
+  models := fun c w => c = w
+  live := fun c _ => ⟨c, rfl⟩
+
+theorem converse_agreement (R : U → U → Prop) (hR : Equivalence R) (c d : U) :
+    Agree (fromEquivalence R).evidence (fromEquivalence R).active c d ↔ R c d := by
+  constructor
+  · intro h
+    exact (h c True.intro).mp (hR.refl c)
+  · intro h i _
+    exact ⟨fun hc => hR.trans hc h, fun hd => hR.trans hd (hR.symm h)⟩
+
+theorem converse_cell_exact (R : U → U → Prop) (hR : Equivalence R) (c w : U) :
+    Cell (fromEquivalence R) c w ↔ R c w := by
+  constructor
+  · rintro ⟨d, _, he, hw⟩
+    have hd : R c d := (converse_agreement R hR c d).mp he
+    have hEq : d = w := hw
+    exact hEq ▸ hd
+  · intro h
+    exact ⟨w, True.intro, (converse_agreement R hR c w).mpr h, rfl⟩
+
+theorem converse_positive_exact (R : U → U → Prop) (hR : Equivalence R)
+    (q : U → Prop) (c : U) :
+    Positive (fromEquivalence R) c q ↔ ∀ w, R c w → q w := by
+  constructor
+  · intro h w hw
+    exact h.2 w ((converse_cell_exact R hR c w).mpr hw)
+  · intro h
+    exact ⟨True.intro, fun w hw => h w ((converse_cell_exact R hR c w).mp hw)⟩
+
+end OIT.RoughSetRepresentation
+
+#print axioms OIT.RoughSetRepresentation.related_equivalence
+#print axioms OIT.RoughSetRepresentation.projection_exact
+#print axioms OIT.RoughSetRepresentation.positive_lower_exact
+#print axioms OIT.RoughSetRepresentation.negative_lower_exact
+#print axioms OIT.RoughSetRepresentation.upper_exact
+#print axioms OIT.RoughSetRepresentation.open_boundary_exact
+#print axioms OIT.RoughSetRepresentation.possible_lower_nonempty
+#print axioms OIT.RoughSetRepresentation.robust_lower_full
+#print axioms OIT.RoughSetRepresentation.converse_agreement
+#print axioms OIT.RoughSetRepresentation.converse_cell_exact
+#print axioms OIT.RoughSetRepresentation.converse_positive_exact
