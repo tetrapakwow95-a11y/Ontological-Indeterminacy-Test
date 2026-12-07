@@ -206,8 +206,8 @@ def Cycle (x y : Bool) : Prop := x ≠ y
 theorem cycle_closed : ClosedDemand Cycle AllC := by
   intro x _
   cases x
-  · exact ⟨true, True.intro, by decide⟩
-  · exact ⟨false, True.intro, by decide⟩
+  · exact ⟨true, True.intro, by change (true : Bool) ≠ false; decide⟩
+  · exact ⟨false, True.intro, by change (false : Bool) ≠ true; decide⟩
 
 theorem robust_without_wellfoundedness :
     Robust AllC FlatBase Target ∧ ¬ WellFounded Cycle :=
