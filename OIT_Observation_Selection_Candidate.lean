@@ -3442,13 +3442,14 @@ theorem realize_perf (m : M D) {n : Nat} (p : Fin n) (v : Fin n → Dom m) :
 
 theorem realize_has (m : M D) {n : Nat} (p x : Fin n) (v : Fin n → Dom m) :
     realize m (has p x) v ↔ H m (v p) (v x) := by
-  have he : (fun i : Fin 2 => v (if i.val = 0 then p else x)) =
-      (fun i : Fin 2 => if i.val = 0 then v p else v x) := by
+  have he : (fun i : Fin (arity Symbol.has) => v (if i.val = 0 then p else x)) =
+      (fun i : Fin (arity Symbol.has) => if i.val = 0 then v p else v x) := by
     funext i
     by_cases hi : i.val = 0 <;> simp [hi]
   change m.interp .has (fun i => v (if i.val = 0 then p else x)) ↔
     m.interp .has (fun i => if i.val = 0 then v p else v x)
-  rw [he]
+  have hp := congrArg (m.interp Symbol.has) he
+  exact ⟨fun h => Eq.mp hp h, fun h => Eq.mpr hp h⟩
 
 theorem realize_imp (m : M D) {n : Nat} (p q : F n) (v : Fin n → Dom m) :
     realize m (impF p q) v ↔ (realize m p v → realize m q v) := by
