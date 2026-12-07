@@ -1,0 +1,188 @@
+{
+  "protocol": "OIT fourth cycle III: published inputs and shared reduced object-domain task",
+  "checks": 25,
+  "allChecksPassed": true,
+  "results": [
+    {
+      "name": "published_B",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "73d334c3f95b4f2a7eafdf2559652a375ff12200a05324a9eb59c3e0d0b2bd6d"
+    },
+    {
+      "name": "published_C",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "3e28ef2d66ab1706746a1735f78e7ae08c761c32fbda3969d08080a396a53570"
+    },
+    {
+      "name": "C_mask_0_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "24cfa46f69da75d7450190e7ba0d02f34608f6dc8e577ddaa6c3d659f6adc615"
+    },
+    {
+      "name": "C_mask_0_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "70bbfd8ad4c056cfdc14c1a46c18bc3e1e0f7d4f6de03fe35197d6e6fe6b68c9"
+    },
+    {
+      "name": "C_mask_1_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "e30bb48c6bf86c4eb261565f31b2a9ef17a73fec473c6e2a536e1c0215da679d"
+    },
+    {
+      "name": "C_mask_1_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "4d4421e423056c6ce9d5be7ce352f116da8f4a1d487916c7b4fb67d0921554df"
+    },
+    {
+      "name": "C_mask_2_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "1ac8586b2d7c1318bbf3376f54a8495246b018b775c13a6df6883b3510cc234a"
+    },
+    {
+      "name": "C_mask_2_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "4250b632ef83dfab17590177b420fdffda276667883ef3f8d0c6bc586cf555c6"
+    },
+    {
+      "name": "C_mask_3_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "2197a9f5c8f6dc0455acd6e78ca2067367d087b9cbf6344184416ac7d6dd806f"
+    },
+    {
+      "name": "C_mask_3_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "5dcbf042fd595f54806497d386409b66d0b34e525ab249599edb190ea39ff89d"
+    },
+    {
+      "name": "C_mask_4_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "c83fb176d16de3618c4efb0d713eb1b2bc168fe685796f2d6ca5f8c7f0754078"
+    },
+    {
+      "name": "C_mask_4_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "ec70b4c550a86e3c757824d862b94a1836bff892eb59d3898aadf9134dd318c4"
+    },
+    {
+      "name": "C_mask_5_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "90120003845ad7c3f72c00ab65761d62d7f709f4e3d800e18b9a27fdbcf5cb2e"
+    },
+    {
+      "name": "C_mask_5_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "2470bfb1d2472d0a61d836c8cdd853425ee08c498a1eff8db846fe54746a5983"
+    },
+    {
+      "name": "C_mask_6_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "2a8df2336b1f5c5a482cc62f36a863c699c27d5a7b45c6279f11b944165b0854"
+    },
+    {
+      "name": "C_mask_6_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "f4a19671509dda58343267284718b5f18540de237f7b43358ba8af365c9d028c"
+    },
+    {
+      "name": "C_mask_7_positive",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "1260aa0680864b65efb798c4f2e3981d4c7423ae9014cbd1cfe10ede3b1f8411"
+    },
+    {
+      "name": "C_mask_7_entails",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "f2ab85294e505f154e561671f83a789a963c2523fa4b09677edcf8cbbfb077b1"
+    },
+    {
+      "name": "D_live",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "41eb904b1e3f55c2cf9b1c8b9b0c0c531b1f11d4d5629c603a82beebbc4ef34e"
+    },
+    {
+      "name": "D_entails",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "6425d367d73115e2e91e8bd4881b9cf3ac3dc36fc0abbded3a02fa23005a4b2d"
+    },
+    {
+      "name": "old_without_denotation_negative",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "1408e4f126a383cc0fbcdcf153b4da4ea0344f5d97a5eb2fbbb8fdf95348945e"
+    },
+    {
+      "name": "old_with_denotation_entails",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "6199c2c5c9b3b967bdd3b43b89e9129e412dc7d99553cbe33101a311fcdf2b05"
+    },
+    {
+      "name": "scope_gap_exact",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "80da4b2d44de50a3db79733da06da09b168d3438b6098d40add5d5b6da010f29"
+    },
+    {
+      "name": "scope_equivalence_with_denotation",
+      "engine": "prover9",
+      "result": "proof",
+      "exit": 0,
+      "inputSHA256": "02d617a23daea532492399ac4850662232d759c54e1fc67109653c70696066ff"
+    },
+    {
+      "name": "scope_gap_witness",
+      "engine": "mace4",
+      "result": "model",
+      "exit": 0,
+      "inputSHA256": "2ea5371055b97b6a2a69a50b9f5ab8f99fbd6d8e88b22d2e0828a40e05dee984"
+    }
+  ],
+  "limitations": [
+    "Published B/C run is reproduction of their inputs, not proof of equivalence to the reduction.",
+    "Reduced task uses first-order definitions of the Lean semantic predicates; translation not kernel-certified.",
+    "Finite models are existence witnesses, not evidence of completeness of bounded search.",
+    "No independent human reproduction, practical superiority or historical validation is claimed."
+  ]
+}
