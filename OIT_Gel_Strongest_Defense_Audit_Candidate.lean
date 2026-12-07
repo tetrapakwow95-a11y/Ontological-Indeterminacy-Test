@@ -5343,8 +5343,9 @@ theorem general_nonvacuous :
 
 theorem restricted_joint_independence :
     (∃ (A : Type) (m : Profile A), Base m ∧ Unique m) ∧
-    (∃ (A : Type) (m : Profile A), Base m ∧ ¬ Unique m) :=
-  relative_independence
+    (∃ (A : Type) (m : Profile A), Base m ∧ ¬ Unique m) := by
+  obtain ⟨⟨A, m, hc, he, hu⟩, ⟨B, n, hd, hf, hn⟩⟩ := relative_independence
+  exact ⟨⟨A, m, ⟨hc, he⟩, hu⟩, ⟨B, n, ⟨hd, hf⟩, hn⟩⟩
 
 def PSRPacket {A : Type} (m : Profile A) (D : A → A → A → Prop)
     (G : A → A → Prop) : Prop :=
