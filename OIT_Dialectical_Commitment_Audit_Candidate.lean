@@ -171,7 +171,7 @@ def Base (_ : Bool) : Prop := True
 def Target (w : Bool) : Prop := w = true
 
 theorem old_counter : Counter Base Target false :=
-  ⟨True.intro, by decide⟩
+  ⟨True.intro, by change (false : Bool) ≠ true; decide⟩
 
 theorem live_revision_with_old_counter :
     Counter Base Target false ∧
