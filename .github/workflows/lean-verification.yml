@@ -37,7 +37,11 @@ jobs:
           git clone --depth 1 --branch "$version" https://github.com/leanprover-community/mathlib4.git "$RUNNER_TEMP/mathlib"
           cd "$RUNNER_TEMP/mathlib"
           diff -u "$GITHUB_WORKSPACE/lean-toolchain" lean-toolchain
+          # Exact Mathlib revision recorded in successful Lean CI #59.
+          expected_mathlib="0c200c9b54fe785fbaeea52be8f47c60245788bc"
+          test "$(git rev-parse HEAD)" = "$expected_mathlib"
           git rev-parse HEAD | tee "$GITHUB_WORKSPACE/verification-logs/mathlib-revision.txt"
+          cp lake-manifest.json "$GITHUB_WORKSPACE/verification-logs/mathlib-lake-manifest.json"
           lake env lean --version | tee "$GITHUB_WORKSPACE/verification-logs/lean-version.txt"
           lake exe cache get
       - name: Compile each standalone OIT source and check axioms
@@ -77,3 +81,54 @@ jobs:
           name: oit-verification-logs
           path: verification-logs/
           if-no-files-found: warn
+
+      - name: Create complete source and review bundle
+        if: success()
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import hashlib, pathlib, zipfile, subprocess
+          root = pathlib.Path.cwd()
+          sources = sorted(root.glob("OIT*.lean"))
+          required = [
+            "OIT_Comparative_Methodology_Manuscript_v4.md",
+            "OIT_v4_Final_Audit_and_Review_Handoff.md",
+            "OIT_Observation_Selection_Candidate.lean",
+            "OIT_Reconstruction_Fidelity_Audit_Candidate.lean",
+            "OIT_Unfounded_Support_and_Warrant_Families_Candidate.lean",
+            "OIT_Partial_Warrant_Identification_Candidate.lean",
+            "OIT_External_RoughSets_Report_2026-12-07.json",
+            "OIT_Third_Cycle_V_Comparative_Analysis.md",
+            "OIT_Third_Cycle_VI_Bibliographic_Audit.md",
+            "OIT_Reference_Benchmark.js", "OIT_External_RoughSets.R",
+            "lean-toolchain", "README.md", "VERIFICATION.md",
+            ".github/workflows/lean-verification.yml",
+            ".github/workflows/reference-benchmark.yml",
+            ".github/workflows/external-roughsets.yml",
+          ]
+          paths = {p.relative_to(root).as_posix() for p in sources} | set(required)
+          paths |= {p.relative_to(root).as_posix() for p in (root/"verification-logs").glob("*") if p.is_file()}
+          assert all((root/p).is_file() for p in paths), "Missing required artifact"
+          assert len(sources) > 0
+          manifest = "".join(hashlib.sha256((root/p).read_bytes()).hexdigest()+"  "+p+"\n" for p in sorted(paths))
+          with zipfile.ZipFile(root/"oit-review-bundle.zip","w",zipfile.ZIP_DEFLATED) as z:
+              for p in sorted(paths):
+                  z.write(root/p,p)
+              z.writestr("BUNDLE_SHA256SUMS",manifest)
+              z.writestr("BUNDLE_COMMIT",subprocess.check_output(["git","rev-parse","HEAD"],text=True))
+          with zipfile.ZipFile(root/"oit-review-bundle.zip") as z:
+              assert len(z.namelist()) == len(set(z.namelist()))
+              assert z.testzip() is None
+              for line in z.read("BUNDLE_SHA256SUMS").decode().splitlines():
+                  digest,p = line.split("  ",1)
+                  assert hashlib.sha256(z.read(p)).hexdigest() == digest
+          print("Packaged",len(sources),"Lean source files and",len(paths),"total checked members")
+          PY
+      - name: Publish complete review bundle
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: oit-complete-review-bundle
+          path: oit-review-bundle.zip
+          if-no-files-found: error
