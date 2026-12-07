@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'OIT_Anselm_Prover9_Comparison.py'
+      - 'OIT_Anselm_Source_Lattice.py'
+      - 'OIT_Anselm_FOL_Export.json'
       - '.github/workflows/anselm-prover9.yml'
   workflow_dispatch:
 
@@ -43,6 +45,10 @@ jobs:
         run: |
           set -euo pipefail
           python3 OIT_Anselm_Prover9_Comparison.py anselm-comparison/source-B.in anselm-comparison/source-C.in
+      - name: Audit exact published premise lattices
+        run: |
+          set -euo pipefail
+          python3 OIT_Anselm_Source_Lattice.py anselm-comparison/source-B.in anselm-comparison/source-C.in
       - name: Preserve input, proof and model logs
         if: always()
         uses: actions/upload-artifact@v4
