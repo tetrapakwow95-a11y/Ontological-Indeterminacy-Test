@@ -1,0 +1,23 @@
+# OIT — third review cycle VI: bibliographic verification
+7 December 2026. Targeted bibliographic and source checks, not a systematic review.
+
+## Corrections and additions for v4 (retain numbering of v3)
+- [4] Peñaloza, R. (2020). Axiom Pinpointing. arXiv:2003.08298. https://arxiv.org/abs/2003.08298
+- [9] Oppenheimer, P. E., & Zalta, E. N. (2011). A Computationally-Discovered Simplification of the Ontological Argument. Australasian Journal of Philosophy 89(2), 333–349. https://doi.org/10.1080/00048401003674482 . Author record: https://doors.stanford.edu/abstracts/ontological-computational.html . Published online in 2010; issue date 2011. Their computational artifacts at https://mally.stanford.edu/cm/ontological-argument/ provide a possible future comparator, not executed here.
+- [11] Fuenmayor, D., & Benzmüller, C. (2019). Computational Hermeneutics: An Integrated Approach for the Logical Analysis of Natural-Language Arguments. In Dynamics, Uncertainty and Reasoning, 187–207. https://doi.org/10.1007/978-981-13-7791-4_9 . Institutional record: https://fis.uni-bamberg.de/entities/publication/7cece390-524e-4f3b-81c2-b04eaff96e8a
+- [18] Benzmüller, C., & Fuenmayor, D. (2017). Computer-assisted Reconstruction and Assessment of E. J. Lowe's Modal Ontological Argument. Archive of Formal Proofs. https://isa-afp.org/entries/Lowe_Ontological_Argument.html . Institutional record: https://orbilu.uni.lu/handle/10993/33920 . Modal reconstruction; not a directly interchangeable first-order test.
+- [19] Brun, G. (2014). Reconstructing Arguments: Formalization and Reflective Equilibrium. History of Philosophy & Logical Analysis 17(1), 94–129. https://doi.org/10.30965/26664275-01701006 . https://philpapers.org/rec/BRURAF
+- [20] Brun, G. (2023). Logical Forms: Validity and Variety of Formalizations. Logic and Logical Philosophy 32(3), 341–361. https://doi.org/10.12775/LLP.2023.016 . https://philpapers.org/rec/BRULFV
+- [21] Riza, L. S., Janusz, A., Bergmeir, C., Cornelis, C., Herrera, F., Ślęzak, D., & Benítez, J. M. (2014). Implementing algorithms of rough set theory and fuzzy rough set theory in the R package “RoughSets”. Information Sciences 287, 68–89. https://doi.org/10.1016/j.ins.2014.07.029 . Institutional record: https://research.monash.edu/en/publications/implementing-algorithms-of-rough-set-theory-and-fuzzy-rough-set-t/
+- [22] Janusz, A., & Riza, L. S. (2024). RoughSets: Data Analysis Using Rough Set and Fuzzy Rough Set Theories. R package 1.3-8. CRAN. https://cran.r-project.org/web/packages/RoughSets/ . Manual: https://cran.r-project.org/web/packages/RoughSets/refman/RoughSets.html . Additional contributors are credited in the package record. Version 1.3-8 executed in CI run 47829186531.
+- [23] Brun, G. (2012). Adequate Formalization and De Morgan’s Argument. Grazer Philosophische Studien 85, 325–335. https://doi.org/10.1163/9789401208338_017 . https://philpapers.org/rec/BRUAFA
+
+## Primary sources
+[16] Aquinas, Summa theologiae I q.11 a.3, respondeo, second argument: https://www.newadvent.org/summa/1011.htm . The accessible English translation supports identifying fullness of perfection and an inference from distinctness to a missing perfection or privation. Treating perfections as individuals is an explicit reconstruction decision. Relative equivalence between separation and uniqueness does not establish epistemic circularity. Existence and the other arguments remain outside this particular audit.
+
+[17] Hegel, The Logic of Hegel, trans. William Wallace, §156 and Addition: https://www.gutenberg.org/files/55108/55108-h/55108-h.htm . The text discusses reciprocity and its limits. A two-direction mediation proxy is a selective interpretation, not a formalization of the entire dialectic.
+
+## Attribution and limits
+Cite Pawlak [13] for rough-set semantics, Skowron and Rauszer [14] for discernibility, Peñaloza [4] for minimal justification, Brun [19,20,23] for adequacy and plurality, and computational metaphysics and hermeneutics [8–12,18] as substantive methodological precedents. Cite [21,22] and the executed comparator report for the external benchmark. The rough-set comparison verifies agreement on specified finite data, not a novel semantics or practical superiority. Target-relative semantic coverage is narrower than comprehensive reconstruction adequacy.
+
+The inherited bibliography has not been exhaustively revalidated; remaining references require record and full-text review before publication. No systematic priority search, historical expert validation, or independent human review has been performed. Do not promote unverified candidate citations into the formal bibliography.
