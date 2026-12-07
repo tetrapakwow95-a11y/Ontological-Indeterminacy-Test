@@ -3555,3 +3555,174 @@ end OIT.AquinasPerfectionFOL
 #print axioms OIT.AquinasPerfectionFOL.complete_entails_unique
 #print axioms OIT.AquinasPerfectionFOL.complete_entails_exists
 #print axioms OIT.AquinasPerfectionFOL.with_perfections_entails_unique
+
+
+/-!
+Third review cycle II: an actual application of RelationalFOLBridge.
+The witnesses have a four-element domain, with distinct candidate and
+perfection-token roles. Entailment for the full theory is not bounded
+to these witnesses. Evidence records adoption of a premise; it does
+not constitute independent evidence for that premise.
+-/
+namespace OIT.AquinasFOLAudit
+
+open OIT.RelationalFOLBridge
+open OIT.AquinasPerfectionFOL
+open OIT.UnifiedFramework (Baseline Cell Positive Open Possible Robust own_model_in_cell)
+
+def makeModel (g : Fin 4 → Prop) : M (Fin 4) where
+  domain := fun _ => True
+  nonempty := ⟨0, True.intro⟩
+  interp := fun r =>
+    match r with
+    | .god => fun a => g (a 0).val
+    | .perfection => fun a => (a 0).val = 2 ∨ (a 0).val = 3
+    | .has => fun _ => True
+
+def one : M (Fin 4) := makeModel (fun x => x = 0)
+def two : M (Fin 4) := makeModel (fun x => x = 0 ∨ x = 1)
+
+theorem one_exists : Sat one existsGod :=
+  (exists_god_exact one).mpr ⟨⟨0, True.intro⟩, rfl⟩
+
+theorem two_exists : Sat two existsGod :=
+  (exists_god_exact two).mpr ⟨⟨0, True.intro⟩, Or.inl rfl⟩
+
+theorem one_perfections : Sat one existsPerfection :=
+  (exists_perfection_exact one).mpr ⟨⟨2, True.intro⟩, Or.inl rfl⟩
+
+theorem two_perfections : Sat two existsPerfection :=
+  (exists_perfection_exact two).mpr ⟨⟨2, True.intro⟩, Or.inl rfl⟩
+
+theorem one_full : Sat one full :=
+  (full_exact one).mpr (fun _ _ _ => True.intro)
+
+theorem two_full : Sat two full :=
+  (full_exact two).mpr (fun _ _ _ => True.intro)
+
+theorem one_unique : Sat one unique := by
+  apply (unique_exact one).mpr
+  intro x y h
+  have hx : x.val = (0 : Fin 4) := h.1
+  have hy : y.val = (0 : Fin 4) := h.2
+  exact Subtype.ext (hx.trans hy.symm)
+
+theorem two_not_unique : ¬ Sat two unique := by
+  intro h
+  have he := (unique_exact two).mp h ⟨0, True.intro⟩ ⟨1, True.intro⟩
+    ⟨Or.inl rfl, Or.inr rfl⟩
+  have hv : (0 : Fin 4) = 1 := congrArg Subtype.val he
+  exact (by decide : (0 : Fin 4) ≠ 1) hv
+
+theorem one_reduced : Models reduced one := by
+  intro p hp
+  rcases hp with hp | hp
+  · subst p
+    exact one_exists
+  · subst p
+    exact one_full
+
+theorem two_reduced : Models reduced two := by
+  intro p hp
+  rcases hp with hp | hp
+  · subst p
+    exact two_exists
+  · subst p
+    exact two_full
+
+theorem one_complete : Models complete one :=
+  (models_add reduced separation one).mpr
+    ⟨one_reduced, unique_implies_separation one one_unique⟩
+
+theorem complete_live : Satisfiable (Fin 4) withPerfections :=
+  ⟨one, (models_add complete existsPerfection one).mpr
+    ⟨one_complete, one_perfections⟩⟩
+
+-- The same object-language theory admits both target polarities,
+-- even with a nonempty perfection predicate.
+theorem reduced_both_polarities :
+    Satisfiable (Fin 4) (Add (Add reduced existsPerfection) unique) ∧
+    Satisfiable (Fin 4) (Add (Add reduced existsPerfection) (.neg unique)) := by
+  exact ⟨⟨one, (models_add (Add reduced existsPerfection) unique one).mpr
+    ⟨(models_add reduced existsPerfection one).mpr
+      ⟨one_reduced, one_perfections⟩, one_unique⟩⟩,
+    ⟨two, (models_add (Add reduced existsPerfection) (.neg unique) two).mpr
+      ⟨(models_add reduced existsPerfection two).mpr
+        ⟨two_reduced, two_perfections⟩, (sat_neg two unique).mpr two_not_unique⟩⟩⟩
+
+-- true retains separation; false omits separation.
+-- Both criteria explicitly require at least one perfection token.
+def theories (c : Bool) : T :=
+  if c = true then withPerfections else Add reduced existsPerfection
+
+def evidence (_ : Unit) (c : Bool) : Prop := c = true
+
+theorem live : ∀ c : Bool, True → Satisfiable (Fin 4) (theories c) := by
+  intro c _
+  cases c
+  · exact ⟨one, (models_add reduced existsPerfection one).mpr
+      ⟨one_reduced, one_perfections⟩⟩
+  · exact complete_live
+
+def baseline (active : Prop) : Baseline Bool Unit (M (Fin 4)) :=
+  fromTheories (Fin 4) theories (fun _ => True) evidence (fun _ => active) live
+
+def target (m : M (Fin 4)) : Prop := Sat m unique
+
+theorem reduced_open (active : Prop) : Open (baseline active) false target := by
+  refine ⟨True.intro, ⟨one, ?_, one_unique⟩, ⟨two, ?_, two_not_unique⟩⟩
+  · exact own_model_in_cell (baseline active) false one True.intro
+      ((models_add reduced existsPerfection one).mpr ⟨one_reduced, one_perfections⟩)
+  · exact own_model_in_cell (baseline active) false two True.intro
+      ((models_add reduced existsPerfection two).mpr ⟨two_reduced, two_perfections⟩)
+
+theorem coarse_open (c : Bool) : Open (baseline False) c target := by
+  refine ⟨True.intro, ⟨one, ?_, one_unique⟩, ⟨two, ?_, two_not_unique⟩⟩
+  · exact ⟨false, True.intro, fun _ h => False.elim h,
+      (models_add reduced existsPerfection one).mpr ⟨one_reduced, one_perfections⟩⟩
+  · exact ⟨false, True.intro, fun _ h => False.elim h,
+      (models_add reduced existsPerfection two).mpr ⟨two_reduced, two_perfections⟩⟩
+
+theorem fine_positive : Positive (baseline True) true target := by
+  refine ⟨True.intro, ?_⟩
+  rintro m ⟨d, _, he, hm⟩
+  cases d
+  · have hn : (false : Bool) = true := (he () True.intro).mp rfl
+    cases hn
+  · exact with_perfections_entails_unique (Fin 4) m hm
+
+theorem coarse_not_possible : ¬ Possible (baseline False) target := by
+  rintro ⟨c, hc⟩
+  obtain ⟨m, hm, hn⟩ := (coarse_open c).2.2
+  exact hn (hc.2 m hm)
+
+theorem fine_possible : Possible (baseline True) target :=
+  ⟨true, fine_positive⟩
+
+theorem never_robust (active : Prop) : ¬ Robust (baseline active) target := by
+  intro h
+  obtain ⟨m, hm, hn⟩ := (reduced_open active).2.2
+  exact hn ((h.2 false True.intro).2 m hm)
+
+end OIT.AquinasFOLAudit
+
+#print axioms OIT.AquinasFOLAudit.one_exists
+#print axioms OIT.AquinasFOLAudit.two_exists
+#print axioms OIT.AquinasFOLAudit.one_perfections
+#print axioms OIT.AquinasFOLAudit.two_perfections
+#print axioms OIT.AquinasFOLAudit.one_full
+#print axioms OIT.AquinasFOLAudit.two_full
+#print axioms OIT.AquinasFOLAudit.one_unique
+#print axioms OIT.AquinasFOLAudit.two_not_unique
+#print axioms OIT.AquinasFOLAudit.one_reduced
+#print axioms OIT.AquinasFOLAudit.two_reduced
+#print axioms OIT.AquinasFOLAudit.one_complete
+#print axioms OIT.AquinasFOLAudit.complete_live
+#print axioms OIT.AquinasFOLAudit.reduced_both_polarities
+#print axioms OIT.AquinasFOLAudit.live
+#print axioms OIT.AquinasFOLAudit.reduced_open
+#print axioms OIT.AquinasFOLAudit.coarse_open
+#print axioms OIT.AquinasFOLAudit.fine_positive
+#print axioms OIT.AquinasFOLAudit.coarse_not_possible
+#print axioms OIT.AquinasFOLAudit.fine_possible
+#print axioms OIT.AquinasFOLAudit.never_robust
