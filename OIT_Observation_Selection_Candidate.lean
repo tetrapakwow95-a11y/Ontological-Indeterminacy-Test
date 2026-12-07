@@ -3076,7 +3076,10 @@ theorem upper_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
     exact ⟨v.world, ⟨v.criterion, v.admitted, hv, v.satisfies⟩, hq⟩
   · rintro ⟨w, hw, hq⟩
     obtain ⟨v, hv, he⟩ := (projection_exact b u w).mp hw
-    exact ⟨v, hv, he.symm ▸ hq⟩
+    refine ⟨v, hv, ?_⟩
+    change q v.world
+    rw [he]
+    exact hq
 
 theorem open_boundary_exact (b : Baseline C I W) (u : Point b) (q : W → Prop) :
     Open b u.criterion q ↔ Upper b (Lift b q) u ∧ ¬ Lower b (Lift b q) u := by
