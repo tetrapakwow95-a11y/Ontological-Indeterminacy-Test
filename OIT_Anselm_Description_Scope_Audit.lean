@@ -227,3 +227,196 @@ end OIT.AnselmScopeAudit
 #print axioms OIT.AnselmScopeAudit.omit_p1
 #print axioms OIT.AnselmScopeAudit.omit_weak_p2
 #print axioms OIT.AnselmScopeAudit.fixed_domain_openness
+
+
+/-! Fourth cycle V: semantic and serialization interface for the reduced
+Anselm task. This is a fixed relational FOL fragment with two variable
+names (shadowing allowed), not a parser for the original sorted inputs. -/
+namespace OIT.AnselmFOLExport
+open OIT.AnselmScopeAudit
+
+inductive V where
+  | x | y
+  deriving DecidableEq
+
+inductive F where
+  | conceivable (v : V)
+  | greater (v w : V)
+  | realExists (v : V)
+  | maximal (v : V)
+  | uniqueMax (v : V)
+  | equal (v w : V)
+  | neg (p : F)
+  | conj (p q : F)
+  | disj (p q : F)
+  | imp (p q : F)
+  | iffF (p q : F)
+  | all (v : V) (p : F)
+  | ex (v : V) (p : F)
+
+structure Expanded (D : Type) where
+  base : Model D
+  maximal : D → Prop
+  uniqueMax : D → Prop
+
+def canonical {D : Type} (m : Model D) : Expanded D :=
+  ⟨m, Maximal m, UniqueMax m⟩
+
+def val {D : Type} (e : D × D) : V → D
+  | .x => e.1
+  | .y => e.2
+
+def bind {D : Type} (e : D × D) (v : V) (d : D) : D × D :=
+  match v with
+  | .x => (d, e.2)
+  | .y => (e.1, d)
+
+def realize {D : Type} (m : Expanded D) (e : D × D) : F → Prop
+  | .conceivable v => m.base.conceivable (val e v)
+  | .greater v w => m.base.greater (val e v) (val e w)
+  | .realExists v => m.base.existsReal (val e v)
+  | .maximal v => m.maximal (val e v)
+  | .uniqueMax v => m.uniqueMax (val e v)
+  | .equal v w => val e v = val e w
+  | .neg p => ¬ realize m e p
+  | .conj p q => realize m e p ∧ realize m e q
+  | .disj p q => realize m e p ∨ realize m e q
+  | .imp p q => realize m e p → realize m e q
+  | .iffF p q => realize m e p ↔ realize m e q
+  | .all v p => ∀ d, realize m (bind e v d) p
+  | .ex v p => ∃ d, realize m (bind e v d) p
+
+def gw : F := .ex .y (.conj (.greater .y .x) (.conceivable .y))
+def maxDef : F :=
+  .all .x (.iffF (.maximal .x) (.conj (.conceivable .x) (.neg gw)))
+def uniqDef : F :=
+  .all .x (.iffF (.uniqueMax .x)
+    (.conj (.maximal .x) (.all .y (.imp (.maximal .y) (.equal .y .x)))))
+def goalF : F := .ex .x (.conj (.uniqueMax .x) (.realExists .x))
+def denF : F := .ex .x (.uniqueMax .x)
+def connF : F :=
+  .all .x (.all .y (.disj (.greater .x .y) (.disj (.greater .y .x) (.equal .x .y))))
+def p1F : F := .ex .x (.maximal .x)
+def weakF : F := .imp (.neg goalF) (.all .x (.imp (.uniqueMax .x) gw))
+def strongF : F := .imp (.neg goalF) (.ex .x (.conj (.uniqueMax .x) gw))
+def oldF : F := .all .x (.imp (.conj (.uniqueMax .x) (.neg (.realExists .x))) gw)
+
+variable {D : Type}
+
+theorem canonical_definitions (m : Model D) (e : D × D) :
+    realize (canonical m) e maxDef ∧ realize (canonical m) e uniqDef := by
+  constructor
+  · intro x
+    exact Iff.rfl
+  · intro x
+    exact Iff.rfl
+
+theorem definitions_force_canonical (m : Expanded D) (e : D × D)
+    (hm : realize m e maxDef) (hu : realize m e uniqDef) :
+    m = canonical m.base := by
+  have hmax : m.maximal = Maximal m.base := by
+    funext x
+    exact propext (hm x)
+  have huniq : m.uniqueMax = UniqueMax m.base := by
+    funext x
+    apply propext
+    have hx := hu x
+    change m.uniqueMax x ↔ (m.maximal x ∧ ∀ y, m.maximal y → y = x) at hx
+    rw [hmax] at hx
+    exact hx
+  cases m with
+  | mk base ma un =>
+    change ma = Maximal base at hmax
+    change un = UniqueMax base at huniq
+    subst ma
+    subst un
+    rfl
+
+theorem goal_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e goalF ↔ Goal m := Iff.rfl
+theorem den_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e denF ↔ Denotes m := Iff.rfl
+theorem conn_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e connF ↔ Connected m := Iff.rfl
+theorem p1_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e p1F ↔ P1 m := Iff.rfl
+theorem weak_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e weakF ↔ WeakP2 m := Iff.rfl
+theorem strong_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e strongF ↔ StrongP2 m := Iff.rfl
+theorem old_exact (m : Model D) (e : D × D) :
+    realize (canonical m) e oldF ↔ OldGuard m := by
+  change (∀ x, (UniqueMax m x ∧ ¬ m.existsReal x) → GreaterWitness m x) ↔ OldGuard m
+  constructor
+  · intro h x hx hn
+    exact h x ⟨hx, hn⟩
+  · intro h x hx
+    exact h x hx.1 hx.2
+
+-- Arbitrary interpretations of the two auxiliary predicates are not
+-- silently restricted to canonical ones: the explicit defining axioms force it.
+theorem exported_corrected_entails (m : Expanded D) (e : D × D)
+    (hm : realize m e maxDef) (hu : realize m e uniqDef)
+    (hc : realize m e connF) (hp : realize m e p1F)
+    (hw : realize m e weakF) : realize m e goalF := by
+  have h := definitions_force_canonical m e hm hu
+  have hc' : realize (canonical m.base) e connF := h ▸ hc
+  have hp' : realize (canonical m.base) e p1F := h ▸ hp
+  have hw' : realize (canonical m.base) e weakF := h ▸ hw
+  have hg : realize (canonical m.base) e goalF :=
+    (goal_exact _ _).mpr
+      (corrected_entails _ ((conn_exact _ _).mp hc') ((p1_exact _ _).mp hp') ((weak_exact _ _).mp hw'))
+  exact h.symm ▸ hg
+
+theorem exported_gap_exact (m : Expanded D) (e : D × D)
+    (hm : realize m e maxDef) (hu : realize m e uniqDef) :
+    realize m e (.conj weakF (.neg strongF)) ↔ realize m e (.neg denF) := by
+  have h := definitions_force_canonical m e hm hu
+  have hs : WeakP2 m.base ∧ ¬ StrongP2 m.base ↔ ¬ Denotes m.base :=
+    scope_gap_exact _
+  rw [h]
+  exact hs
+
+def varText : V → String
+  | .x => "x"
+  | .y => "y"
+
+def render : F → String
+  | .conceivable v => "conceivable(" ++ varText v ++ ")"
+  | .greater v w => "greater(" ++ varText v ++ "," ++ varText w ++ ")"
+  | .realExists v => "real_exists(" ++ varText v ++ ")"
+  | .maximal v => "maximal(" ++ varText v ++ ")"
+  | .uniqueMax v => "unique_max(" ++ varText v ++ ")"
+  | .equal v w => "(" ++ varText v ++ "=" ++ varText w ++ ")"
+  | .neg p => "(-" ++ render p ++ ")"
+  | .conj p q => "(" ++ render p ++ " & " ++ render q ++ ")"
+  | .disj p q => "(" ++ render p ++ " | " ++ render q ++ ")"
+  | .imp p q => "(" ++ render p ++ " -> " ++ render q ++ ")"
+  | .iffF p q => "(" ++ render p ++ " <-> " ++ render q ++ ")"
+  | .all v p => "(all " ++ varText v ++ " " ++ render p ++ ")"
+  | .ex v p => "(exists " ++ varText v ++ " " ++ render p ++ ")"
+
+def exports : List (String × F) :=
+  [("maxDef", maxDef), ("uniqDef", uniqDef), ("goal", goalF),
+   ("denotes", denF), ("connected", connF), ("p1", p1F),
+   ("weak", weakF), ("strong", strongF), ("old", oldF)]
+
+-- CI checks that these actual emitted strings equal the exact
+-- formula manifest consumed by the external comparison script.
+#eval do
+  for (name, f) in exports do
+    IO.println ("OIT_FOL_EXPORT " ++ name ++ " " ++ render f)
+
+end OIT.AnselmFOLExport
+
+#print axioms OIT.AnselmFOLExport.canonical_definitions
+#print axioms OIT.AnselmFOLExport.definitions_force_canonical
+#print axioms OIT.AnselmFOLExport.goal_exact
+#print axioms OIT.AnselmFOLExport.den_exact
+#print axioms OIT.AnselmFOLExport.conn_exact
+#print axioms OIT.AnselmFOLExport.p1_exact
+#print axioms OIT.AnselmFOLExport.weak_exact
+#print axioms OIT.AnselmFOLExport.strong_exact
+#print axioms OIT.AnselmFOLExport.old_exact
+#print axioms OIT.AnselmFOLExport.exported_corrected_entails
+#print axioms OIT.AnselmFOLExport.exported_gap_exact
