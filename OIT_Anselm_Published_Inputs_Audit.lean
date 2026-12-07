@@ -1021,3 +1021,166 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.polarity_bridge
 #print axioms OIT.AnselmPublishedInputs.b_c_no_p2_both_polarities
 #print axioms OIT.AnselmPublishedInputs.b_no_name_negative_without_sort
+
+
+/-! 2022 alternative in Oppenheimer–Zalta, section 4, pp. 13–16
+(author manuscript pagination), DOI 10.30965/26664275-bja10054.
+P2Double uses the defined maximal predicate, relative to DefMax.
+This is an object-guarded relational reconstruction, not full free
+logic or the authors' definition of God. The authors already defend
+non-redundancy of the revised three-premise argument.
+-/
+namespace OIT.AnselmPublishedInputs
+
+def P2Prime (m : Signature D) : Prop :=
+  ∀ x, m.obj x → ¬ m.ex1 m.existence x → GW m x
+
+def P2Double (m : Signature D) : Prop :=
+  ∀ x, Max m x → ¬ m.ex1 m.existence x → GW m x
+
+def AllMaxReal (m : Signature D) : Prop :=
+  ∀ x, Max m x → m.ex1 m.existence x
+
+theorem prime_implies_double (m : Signature D) :
+    P2Prime m → P2Double m :=
+  fun h x hx hn => h x hx.1 hn
+
+theorem double_exact (m : Signature D) (hd : DefMax m) :
+    P2Double m ↔ AllMaxReal m := by
+  classical
+  constructor
+  · intro h x hx
+    by_contra hn
+    exact max_no_gw m hd x hx (h x hx hn)
+  · intro h x hx hn
+    exact False.elim (hn (h x hx))
+
+theorem common_implies_double (m : Signature D) :
+    CommonGoal m → P2Double m := by
+  rintro ⟨x, hx, he⟩ y hy hn
+  have eq : y = x := hx.2 y hy
+  subst y
+  exact False.elim (hn he)
+
+theorem double_with_denotation_exact (m : Signature D)
+    (hd : DefMax m) (hu : Denotes m) :
+    P2Double m ↔ CommonGoal m := by
+  constructor
+  · intro h
+    obtain ⟨x, hx⟩ := hu
+    exact ⟨x, hx, (double_exact m hd).mp h x hx.1⟩
+  · exact common_implies_double m
+
+theorem double_gap_exact (m : Signature D) (hd : DefMax m) :
+    (P2Double m ∧ ¬ CommonGoal m) ↔
+    (AllMaxReal m ∧ ¬ Denotes m) := by
+  constructor
+  · rintro ⟨h, hn⟩
+    exact ⟨(double_exact m hd).mp h,
+      fun hu => hn ((double_with_denotation_exact m hd hu).mp h)⟩
+  · rintro ⟨h, hn⟩
+    exact ⟨(double_exact m hd).mpr h, fun ⟨x, hx, _⟩ => hn ⟨x, hx⟩⟩
+
+theorem revised_2022_entails (m : Signature D) (hd : DefMax m)
+    (hp : P1 m) (hc : Connected m) (h2 : P2Double m) :
+    CommonGoal m :=
+  (double_with_denotation_exact m hd
+    (connected_implies_lemma2 m hd hc hp)).mp h2
+
+-- Countermodels for the three pairwise subsets with DefMax fixed.
+-- Each has a nonempty object sort. Coincidence of relation codes is
+-- allowed by the guarded language; these are not full free-logic models.
+def EmptyMax2022 : Signature Unit where
+  obj := fun _ => True
+  rel1 := fun _ => True
+  ex1 := fun _ _ => False
+  ex2 := fun _ _ _ => False
+  isThe := fun _ _ => False
+  noneGreater := ()
+  conceivable := ()
+  greaterThan := ()
+  existence := ()
+  identity := ()
+
+theorem revised_missing_p1 :
+    DefMax EmptyMax2022 ∧ Connected EmptyMax2022 ∧
+    P2Double EmptyMax2022 ∧ ¬ P1 EmptyMax2022 ∧
+    ¬ CommonGoal EmptyMax2022 := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro x _
+    simp [EmptyMax2022, GW]
+  · intro x y _
+    exact Or.inr (Or.inr (Subsingleton.elim x y))
+  · intro x hx _
+    exact False.elim hx.2
+  · rintro ⟨x, hx⟩
+    exact hx.2
+  · rintro ⟨x, hx, _⟩
+    exact hx.1.2
+
+theorem prime_strict_at_empty_max :
+    P2Double EmptyMax2022 ∧ ¬ P2Prime EmptyMax2022 := by
+  refine ⟨revised_missing_p1.2.2.1, ?_⟩
+  intro h
+  obtain ⟨y, _, hg, _⟩ := h () trivial (fun h => h)
+  exact hg
+
+def ManyMax2022 : Signature Bool where
+  obj := fun _ => True
+  rel1 := fun _ => True
+  ex1 := fun _ _ => True
+  ex2 := fun _ _ _ => False
+  isThe := fun _ _ => False
+  noneGreater := false
+  conceivable := false
+  greaterThan := false
+  existence := true
+  identity := true
+
+theorem revised_missing_connected :
+    DefMax ManyMax2022 ∧ P1 ManyMax2022 ∧
+    P2Double ManyMax2022 ∧ ¬ Connected ManyMax2022 ∧
+    ¬ CommonGoal ManyMax2022 := by
+  refine ⟨?_, ⟨false, trivial, trivial⟩, ?_, ?_, ?_⟩
+  · intro x _
+    simp [ManyMax2022, GW]
+  · intro x _ hn
+    exact False.elim (hn trivial)
+  · intro h
+    have hh := h false true ⟨trivial, trivial⟩
+    simpa [ManyMax2022] using hh
+  · rintro ⟨x, hx, _⟩
+    have hf := hx.2 false ⟨trivial, trivial⟩
+    have ht := hx.2 true ⟨trivial, trivial⟩
+    exact Bool.noConfusion (hf.trans ht.symm)
+
+theorem revised_missing_double :
+    DefMax (PolarityModel false true) ∧ P1 (PolarityModel false true) ∧
+    Connected (PolarityModel false true) ∧
+    ¬ P2Double (PolarityModel false true) ∧
+    ¬ CommonGoal (PolarityModel false true) := by
+  have hd := polarity_defmax false true
+  have hu := polarity_denotes false true
+  have hn : ¬ CommonGoal (PolarityModel false true) := by
+    intro h
+    exact Bool.noConfusion ((polarity_goal_exact false true).mp h)
+  refine ⟨hd, ?_, ?_, ?_, hn⟩
+  · obtain ⟨x, hx⟩ := hu
+    exact ⟨x, hx.1⟩
+  · intro x y h
+    exact Or.inr (Or.inr (h.1.trans h.2.symm))
+  · intro hp
+    exact hn ((double_with_denotation_exact _ hd hu).mp hp)
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.prime_implies_double
+#print axioms OIT.AnselmPublishedInputs.double_exact
+#print axioms OIT.AnselmPublishedInputs.common_implies_double
+#print axioms OIT.AnselmPublishedInputs.double_with_denotation_exact
+#print axioms OIT.AnselmPublishedInputs.double_gap_exact
+#print axioms OIT.AnselmPublishedInputs.revised_2022_entails
+#print axioms OIT.AnselmPublishedInputs.revised_missing_p1
+#print axioms OIT.AnselmPublishedInputs.prime_strict_at_empty_max
+#print axioms OIT.AnselmPublishedInputs.revised_missing_connected
+#print axioms OIT.AnselmPublishedInputs.revised_missing_double
