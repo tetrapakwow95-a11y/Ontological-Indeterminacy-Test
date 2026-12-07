@@ -707,3 +707,124 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.fresh_c_projection_exact
 #print axioms OIT.AnselmPublishedInputs.b_iff_fresh_c
 #print axioms OIT.AnselmPublishedInputs.aliased_has_fresh_c
+
+
+/-! All-formula object-fragment consequence equivalence.
+The language has equality, conceivable, maximal, real existence and
+greater-than, with quantifiers ranging ONLY over Object. Variables are
+natural numbers; updating an assignment implements lexical binding.
+No relation-code quantifiers, ambient cardinality assertions, Is_the
+or identity-constant assertions are expressible here.
+This is a restricted consequence-equivalence result, not full Morita
+or definitional equivalence of the published theories.
+-/
+namespace OIT.AnselmPublishedInputs
+
+inductive ObjectFormula where
+  | eq : Nat → Nat → ObjectFormula
+  | conceivable : Nat → ObjectFormula
+  | maximal : Nat → ObjectFormula
+  | realExists : Nat → ObjectFormula
+  | greater : Nat → Nat → ObjectFormula
+  | neg : ObjectFormula → ObjectFormula
+  | conj : ObjectFormula → ObjectFormula → ObjectFormula
+  | all : Nat → ObjectFormula → ObjectFormula
+
+abbrev Obj (m : Signature D) := {x : D // m.obj x}
+
+def objRealize (m : Signature D) (e : Nat → Obj m) :
+    ObjectFormula → Prop
+  | .eq i j => (e i).1 = (e j).1
+  | .conceivable i => m.ex1 m.conceivable (e i).1
+  | .maximal i => m.ex1 m.noneGreater (e i).1
+  | .realExists i => m.ex1 m.existence (e i).1
+  | .greater i j => m.ex2 m.greaterThan (e i).1 (e j).1
+  | .neg p => ¬ objRealize m e p
+  | .conj p q => objRealize m e p ∧ objRealize m e q
+  | .all i p => ∀ x : Obj m, objRealize m (Function.update e i x) p
+
+theorem update_fresh_commutes (m : Signature D) (e : Nat → Obj m)
+    (i : Nat) (x : Obj m) :
+    (fun j => freshObjectEquiv m (Function.update e i x j)) =
+      Function.update (fun j => freshObjectEquiv m (e j)) i
+        (freshObjectEquiv m x) := by
+  funext j
+  by_cases h : j = i
+  · subst j
+    simp
+  · simp [Function.update, h]
+
+theorem objRealize_fresh (m : Signature D) (f : ObjectFormula)
+    (e : Nat → Obj m) :
+    objRealize (FreshLift m) (fun j => freshObjectEquiv m (e j)) f ↔
+      objRealize m e f := by
+  induction f generalizing e with
+  | eq i j =>
+      change (some (e i).1 = some (e j).1) ↔ (e i).1 = (e j).1
+      exact ⟨Option.some.inj, congrArg some⟩
+  | conceivable i => exact Iff.rfl
+  | maximal i => exact Iff.rfl
+  | realExists i => exact Iff.rfl
+  | greater i j => exact Iff.rfl
+  | neg p ih =>
+      exact not_congr (ih e)
+  | conj p q ihp ihq =>
+      exact and_congr (ihp e) (ihq e)
+  | all i p ih =>
+      constructor
+      · intro h x
+        have hx := h (freshObjectEquiv m x)
+        apply (ih (Function.update e i x)).mp
+        rw [update_fresh_commutes]
+        exact hx
+      · intro h y
+        obtain ⟨x, rfl⟩ := (freshObjectEquiv m).surjective y
+        have hx := (ih (Function.update e i x)).mpr (h x)
+        rw [update_fresh_commutes] at hx
+        exact hx
+
+theorem objRealize_description_irrelevant (m : Signature D)
+    (d : D → D → Prop) (f : ObjectFormula) (e : Nat → Obj m) :
+    objRealize (WithDescription m d) e f ↔ objRealize m e f := by
+  induction f generalizing e with
+  | eq i j => exact Iff.rfl
+  | conceivable i => exact Iff.rfl
+  | maximal i => exact Iff.rfl
+  | realExists i => exact Iff.rfl
+  | greater i j => exact Iff.rfl
+  | neg p ih => exact not_congr (ih e)
+  | conj p q ihp ihq => exact and_congr (ihp e) (ihq e)
+  | all i p ih =>
+      exact ⟨fun h x => (ih (Function.update e i x)).mp (h x),
+        fun h x => (ih (Function.update e i x)).mpr (h x)⟩
+
+def BObjEntails (f : ObjectFormula) : Prop :=
+  ∀ (A : Type) (m : Signature A) (g : A), BTheory m g →
+    ∀ e : Nat → Obj m, objRealize m e f
+
+def CObjEntails (f : ObjectFormula) : Prop :=
+  ∀ (A : Type) (m : Signature A), CTheory m →
+    ∀ e : Nat → Obj m, objRealize m e f
+
+theorem b_c_all_object_consequences (f : ObjectFormula) :
+    BObjEntails f ↔ CObjEntails f := by
+  constructor
+  · intro h A m hc e
+    obtain ⟨g, hg⟩ := core_build_b m (c_shared_core m hc)
+    have hf := h A (Normalized m) g hg e
+    exact (objRealize_description_irrelevant m (CanonicalDescription m) f e).mp hf
+  · intro h A m g hb e
+    have hk := (fresh_core_iff m).mpr (b_shared_core m g hb)
+    have hc := core_build_c (FreshLift m) hk (fresh_bridge m)
+    let en : Nat → Obj (FreshLift m) := fun j => freshObjectEquiv m (e j)
+    have hf := h (Option A) (Normalized (FreshLift m)) hc en
+    have hf' := (objRealize_description_irrelevant (FreshLift m)
+      (CanonicalDescription (FreshLift m)) f en).mp hf
+    exact (objRealize_fresh m f e).mp hf'
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.update_fresh_commutes
+#print axioms OIT.AnselmPublishedInputs.objRealize_fresh
+#print axioms OIT.AnselmPublishedInputs.objRealize_description_irrelevant
+#print axioms OIT.AnselmPublishedInputs.b_c_all_object_consequences
