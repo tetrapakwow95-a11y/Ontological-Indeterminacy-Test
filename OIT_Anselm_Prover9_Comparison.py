@@ -14,22 +14,28 @@ import sys
 
 OUT = pathlib.Path("anselm-comparison")
 OUT.mkdir(exist_ok=True)
-# Predicates stand for the Lean model fields. No new individual constants.
-DEFS = [
-    "all x (maximal(x) <-> (conceivable(x) & -(exists y (greater(y,x) & conceivable(y)))))",
-    "all x (unique_max(x) <-> (maximal(x) & (all y (maximal(y) -> y=x))))",
-]
-GOAL = "(exists x (unique_max(x) & real_exists(x)))"
-DEN = "(exists x unique_max(x))"
-GW = "(exists y (greater(y,x) & conceivable(y)))"
-PREMISES = {
-    "connected": "all x all y (greater(x,y) | greater(y,x) | x=y)",
-    "p1": "exists x maximal(x)",
-    "weak": f"-{GOAL} -> (all x (unique_max(x) -> {GW}))",
-    "strong": f"-{GOAL} -> (exists x (unique_max(x) & {GW}))",
-    "old": f"all x ((unique_max(x) & -real_exists(x)) -> {GW})",
-    "denotes": DEN,
-}
+# This manifest is byte-for-byte compared against the Lean-generated
+# FOL export by the pinned Lean workflow. The external parser remains trusted.
+MANIFEST = pathlib.Path(__file__).with_name("OIT_Anselm_FOL_Export.json")
+FORMULAS = json.loads(MANIFEST.read_text())
+DEFS = [FORMULAS["maxDef"], FORMULAS["uniqDef"]]
+GOAL = FORMULAS["goal"]
+DEN = FORMULAS["denotes"]
+PREMISES = {k: FORMULAS[k] for k in ("connected", "p1", "weak", "strong", "old", "denotes")}
+
+def check_lean_export(log_path):
+    emitted = {}
+    for line in pathlib.Path(log_path).read_text().splitlines():
+        match = re.search(r"OIT_FOL_EXPORT ([a-zA-Z]+) (.+)$", line)
+        if match:
+            key, formula = match.groups()
+            if key in emitted:
+                raise RuntimeError("Duplicate Lean export key: " + key)
+            emitted[key] = formula
+    if emitted != FORMULAS:
+        raise RuntimeError("Lean export mismatch: " + json.dumps({"emitted": emitted, "expected": FORMULAS}))
+    print("All", len(emitted), "Lean-exported formulas exactly match the external input manifest.")
+
 def document(premises, goal=None):
     result = "formulas(assumptions).\n" + "".join(f"({p}).\n" for p in DEFS+premises) + "end_of_list.\n"
     if goal is not None:
@@ -99,11 +105,14 @@ def main():
     report={"protocol":"OIT fourth cycle III: published inputs and shared reduced object-domain task",
             "checks":len(results),"allChecksPassed":True,"results":results,
             "limitations":["Published B/C run is reproduction of their inputs, not proof of equivalence to the reduction.",
-                "Reduced task uses first-order definitions of the Lean semantic predicates; translation not kernel-certified.",
+                "Reduced task consumes the Lean-exported manifest; the external parser and original sorted-source translation are not kernel-certified.",
                 "Finite models are existence witnesses, not evidence of completeness of bounded search.",
                 "No independent human reproduction, practical superiority or historical validation is claimed."]}
     (OUT/"report.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps(report,indent=2))
 
 if __name__=="__main__":
-    main()
+    if len(sys.argv) == 3 and sys.argv[1] == "--check-lean-export":
+        check_lean_export(sys.argv[2])
+    else:
+        main()
