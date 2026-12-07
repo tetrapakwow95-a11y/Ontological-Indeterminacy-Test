@@ -3970,3 +3970,116 @@ end OIT.AquinasFOLExpanded
 #print axioms OIT.AquinasFOLExpanded.fine_both_possible
 #print axioms OIT.AquinasFOLExpanded.coarse_neither_possible
 #print axioms OIT.AquinasFOLExpanded.neither_robust
+
+
+/-! Fifth cycle: exact incidence certificates.
+A finite list of rows is sufficient only if it covers EVERY bad criterion
+and its bits correctly encode distinction on the declared observation pool.
+This replaces the assumption of the final Covers/Positive equivalence by
+local, auditable obligations. Arbitrary semantic Bad need not be decidable.
+-/
+namespace OIT.IncidenceCompleteness
+
+open OIT.UnifiedFramework
+open OIT.ObservationSelection
+open OIT.ObservationOptimization (Optimal)
+open OIT.FiniteObservationAlgorithm (Covers solve certified_transfer)
+
+variable {C I W : Type}
+
+theorem exact_from_rows (b : Baseline C I W) (c : C) (q : W → Prop)
+    (rows : Finset C) (hit : C → I → Bool) (pool s : Finset I)
+    (hc : b.admit c)
+    (hr : ∀ d, d ∈ rows ↔ Bad b q d)
+    (hi : ∀ d, d ∈ rows → ∀ i, i ∈ pool →
+      (hit d i = true ↔ Distinguishes b i c d))
+    (hs : s ⊆ pool) :
+    Covers rows hit s ↔ Positive (withObs b s) c q := by
+  rw [positive_iff_hits]
+  constructor
+  · intro h
+    refine ⟨hc, ?_⟩
+    intro d hd
+    have hrow := (hr d).mpr hd
+    obtain ⟨i, hmem, hbit⟩ := h d hrow
+    exact ⟨i, hmem, (hi d hrow i (hs hmem)).mp hbit⟩
+  · rintro ⟨_, h⟩ d hd
+    obtain ⟨i, hmem, hdist⟩ := h d ((hr d).mp hd)
+    exact ⟨i, hmem, (hi d hd i (hs hmem)).mpr hdist⟩
+
+theorem optimal_from_rows (b : Baseline C I W) (c : C) (q : W → Prop)
+    (rows : Finset C) (hit : C → I → Bool) (pool s : Finset I)
+    (hc : b.admit c)
+    (hr : ∀ d, d ∈ rows ↔ Bad b q d)
+    (hi : ∀ d, d ∈ rows → ∀ i, i ∈ pool →
+      (hit d i = true ↔ Distinguishes b i c d)) :
+    s ∈ solve rows hit pool ↔
+      Optimal (fun t => Positive (withObs b t) c q) pool s :=
+  certified_transfer b c q rows hit pool s
+    (fun t ht => exact_from_rows b c q rows hit pool t hc hr hi ht)
+
+-- Construct complete rows from an exhaustive finite criterion domain and
+-- a certified Bad decision procedure. This is not a general FOL solver.
+def exactRows [Fintype C] (b : Baseline C I W) (q : W → Prop)
+    [DecidablePred (Bad b q)] : Finset C :=
+  Finset.univ.filter (Bad b q)
+
+theorem mem_exactRows [Fintype C] (b : Baseline C I W) (q : W → Prop)
+    [DecidablePred (Bad b q)] (d : C) :
+    d ∈ exactRows b q ↔ Bad b q d := by
+  simp [exactRows]
+
+def exactHit (b : Baseline C I W) (c : C)
+    [DecidableRel (fun d i => Distinguishes b i c d)] (d : C) (i : I) : Bool :=
+  decide (Distinguishes b i c d)
+
+theorem exactHit_correct (b : Baseline C I W) (c : C)
+    [DecidableRel (fun d i => Distinguishes b i c d)] (d : C) (i : I) :
+    exactHit b c d i = true ↔ Distinguishes b i c d := by
+  simp [exactHit]
+
+namespace Example
+
+open OIT.ObservationSelection.Example
+
+def rows : Finset (Fin 3) := {1, 2}
+def hit (d i : Fin 3) : Bool := decide (i = 0 ∨ i = d)
+
+theorem rows_complete (d : Fin 3) :
+    d ∈ rows ↔ Bad baseline target d := by
+  rw [bad_exact]
+  fin_cases d <;> decide
+
+theorem bits_exact (d : Fin 3) (hd : d ∈ rows)
+    (i : Fin 3) :
+    hit d i = true ↔ Distinguishes baseline i 0 d := by
+  have hn := (bad_exact d).mp ((rows_complete d).mp hd)
+  rw [distinguishes_exact i d hn]
+  simp [hit]
+
+-- Every subset of the observation pool is now connected to actual
+-- semantic positivity; no final equivalence is taken as an assumption.
+theorem semantic_table_exact (s : Finset (Fin 3)) :
+    Covers rows hit s ↔ Positive (withObs baseline s) 0 target :=
+  exact_from_rows baseline 0 target rows hit Finset.univ s True.intro
+    rows_complete (fun d hd i _ => bits_exact d hd i)
+    (fun i _ => Finset.mem_univ i)
+
+theorem semantic_optimum_exact (s : Finset (Fin 3)) :
+    s ∈ solve rows hit Finset.univ ↔
+      Optimal (fun t => Positive (withObs baseline t) 0 target)
+        Finset.univ s :=
+  optimal_from_rows baseline 0 target rows hit Finset.univ s True.intro
+    rows_complete (fun d hd i _ => bits_exact d hd i)
+
+end Example
+end OIT.IncidenceCompleteness
+
+#print axioms OIT.IncidenceCompleteness.exact_from_rows
+#print axioms OIT.IncidenceCompleteness.optimal_from_rows
+#print axioms OIT.IncidenceCompleteness.mem_exactRows
+#print axioms OIT.IncidenceCompleteness.exactHit_correct
+#print axioms OIT.IncidenceCompleteness.Example.rows_complete
+#print axioms OIT.IncidenceCompleteness.Example.bits_exact
+#print axioms OIT.IncidenceCompleteness.Example.semantic_table_exact
+#print axioms OIT.IncidenceCompleteness.Example.semantic_optimum_exact
