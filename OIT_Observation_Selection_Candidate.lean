@@ -3728,3 +3728,245 @@ end OIT.AquinasFOLAudit
 #print axioms OIT.AquinasFOLAudit.coarse_not_possible
 #print axioms OIT.AquinasFOLAudit.fine_possible
 #print axioms OIT.AquinasFOLAudit.never_robust
+
+
+
+/-!
+Third review cycle III: broaden the Aquinas reconstruction beyond a
+single four-element carrier, and test negative as well as positive
+licensing. The plural criterion is an explicit rival commitment, not
+independent evidence for polytheism. The Nat models witness both
+polarities on an actually infinite object domain. None of these tests
+establishes the historical or epistemic adequacy of the chosen criteria.
+-/
+namespace OIT.AquinasFOLExpanded
+
+open OIT.RelationalFOLBridge
+open OIT.AquinasPerfectionFOL
+open OIT.AquinasFOLAudit (one two one_reduced two_reduced one_perfections
+  two_perfections one_unique two_not_unique complete_live)
+open OIT.UnifiedFramework (Baseline Cell Positive Open Possible Robust own_model_in_cell)
+
+-- A rival commitment with explicit existential witnesses in the object language.
+def plural : S :=
+  exF (exF (.conj (god 1) (.conj (god 0) (.neg (.equal 1 0)))))
+
+theorem plural_exact {D : Type} (m : M D) :
+    Sat m plural ↔ ∃ x y : Dom m, G m x ∧ G m y ∧ x ≠ y := by
+  simp only [Sat, plural, realize_ex, realize, realize_god] <;> rfl
+
+theorem plural_implies_not_unique {D : Type} (m : M D) (hp : Sat m plural) :
+    ¬ Sat m unique := by
+  intro hu
+  obtain ⟨x, y, hx, hy, hne⟩ := (plural_exact m).mp hp
+  exact hne ((unique_exact m).mp hu x y ⟨hx, hy⟩)
+
+theorem not_unique_implies_plural {D : Type} (m : M D) (hu : ¬ Sat m unique) :
+    Sat m plural := by
+  classical
+  apply (plural_exact m).mpr
+  by_contra hn
+  apply hu
+  apply (unique_exact m).mpr
+  intro x y hxy
+  by_contra hne
+  exact hn ⟨x, y, hxy.1, hxy.2, hne⟩
+
+theorem plural_exact_negation {D : Type} (m : M D) :
+    Sat m plural ↔ Sat m (.neg unique) :=
+  ⟨fun h => (sat_neg m unique).mpr (plural_implies_not_unique m h),
+    fun h => not_unique_implies_plural m ((sat_neg m unique).mp h)⟩
+
+def weakTheory : T := Add reduced existsPerfection
+def rivalTheory : T := Add weakTheory plural
+
+theorem one_weak : Models weakTheory one :=
+  (models_add reduced existsPerfection one).mpr ⟨one_reduced, one_perfections⟩
+
+theorem two_weak : Models weakTheory two :=
+  (models_add reduced existsPerfection two).mpr ⟨two_reduced, two_perfections⟩
+
+theorem two_rival : Models rivalTheory two :=
+  (models_add weakTheory plural two).mpr
+    ⟨two_weak, not_unique_implies_plural two two_not_unique⟩
+
+theorem rival_entails_negative (D : Type) : Entails D rivalTheory (.neg unique) := by
+  intro m hm
+  exact (plural_exact_negation m).mp ((models_add weakTheory plural m).mp hm).2
+
+-- Infinite carrier; the domain predicate is everywhere true.
+-- All candidate gods share all perfection tokens in these two models.
+def makeNat (g : Nat → Prop) : M Nat where
+  domain := fun _ => True
+  nonempty := ⟨0, True.intro⟩
+  interp := fun r =>
+    match r with
+    | .god => fun a => g (a ⟨0, Nat.zero_lt_succ 0⟩).val
+    | .perfection => fun a =>
+        (a ⟨0, Nat.zero_lt_succ 0⟩).val = 2 ∨
+        (a ⟨0, Nat.zero_lt_succ 0⟩).val = 3
+    | .has => fun _ => True
+
+def natOne : M Nat := makeNat (fun x => x = 0)
+def natTwo : M Nat := makeNat (fun x => x = 0 ∨ x = 1)
+
+theorem natOne_domain_infinite_witness :
+    Function.Injective (fun n : Nat => (⟨n, True.intro⟩ : Dom natOne)) := by
+  intro a b h
+  exact congrArg Subtype.val h
+
+theorem natTwo_domain_infinite_witness :
+    Function.Injective (fun n : Nat => (⟨n, True.intro⟩ : Dom natTwo)) := by
+  intro a b h
+  exact congrArg Subtype.val h
+
+theorem natOne_weak : Models weakTheory natOne := by
+  apply (models_add reduced existsPerfection natOne).mpr
+  refine ⟨?_, (exists_perfection_exact natOne).mpr ⟨⟨2, True.intro⟩, Or.inl rfl⟩⟩
+  intro p hp
+  rcases hp with hp | hp
+  · subst p
+    exact (exists_god_exact natOne).mpr ⟨⟨0, True.intro⟩, rfl⟩
+  · subst p
+    exact (full_exact natOne).mpr (fun _ _ _ => True.intro)
+
+theorem natTwo_weak : Models weakTheory natTwo := by
+  apply (models_add reduced existsPerfection natTwo).mpr
+  refine ⟨?_, (exists_perfection_exact natTwo).mpr ⟨⟨2, True.intro⟩, Or.inl rfl⟩⟩
+  intro p hp
+  rcases hp with hp | hp
+  · subst p
+    exact (exists_god_exact natTwo).mpr ⟨⟨0, True.intro⟩, Or.inl rfl⟩
+  · subst p
+    exact (full_exact natTwo).mpr (fun _ _ _ => True.intro)
+
+theorem natOne_unique : Sat natOne unique := by
+  apply (unique_exact natOne).mpr
+  intro x y h
+  have hx : x.val = (0 : Nat) := h.1
+  have hy : y.val = (0 : Nat) := h.2
+  exact Subtype.ext (hx.trans hy.symm)
+
+theorem natTwo_plural : Sat natTwo plural := by
+  apply (plural_exact natTwo).mpr
+  refine ⟨⟨0, True.intro⟩, ⟨1, True.intro⟩, Or.inl rfl, Or.inr rfl, ?_⟩
+  intro h
+  have hv : (0 : Nat) = 1 := congrArg Subtype.val h
+  exact (by decide : (0 : Nat) ≠ 1) hv
+
+theorem nat_both_polarities :
+    Satisfiable Nat (Add weakTheory unique) ∧
+    Satisfiable Nat (Add weakTheory (.neg unique)) :=
+  ⟨⟨natOne, (models_add weakTheory unique natOne).mpr ⟨natOne_weak, natOne_unique⟩⟩,
+   ⟨natTwo, (models_add weakTheory (.neg unique) natTwo).mpr
+     ⟨natTwo_weak, (plural_exact_negation natTwo).mp natTwo_plural⟩⟩⟩
+
+theorem nat_complete_live : Satisfiable Nat withPerfections := by
+  obtain ⟨hr, hp⟩ := (models_add reduced existsPerfection natOne).mp natOne_weak
+  exact ⟨natOne, (models_add complete existsPerfection natOne).mpr
+    ⟨(models_add reduced separation natOne).mpr
+      ⟨hr, unique_implies_separation natOne natOne_unique⟩, hp⟩⟩
+
+theorem nat_rival_live : Satisfiable Nat rivalTheory :=
+  ⟨natTwo, (models_add weakTheory plural natTwo).mpr ⟨natTwo_weak, natTwo_plural⟩⟩
+
+-- Three criteria: none = rival, some false = weak, some true = complete.
+-- The observations identify premise adoption, not independent warrant.
+abbrev Criterion := Option Bool
+
+def theory : Criterion → T
+  | none => rivalTheory
+  | some false => weakTheory
+  | some true => withPerfections
+
+def evidence (i c : Criterion) : Prop := i = c
+
+theorem live : ∀ c : Criterion, True → Satisfiable (Fin 4) (theory c) := by
+  intro c _
+  cases c with
+  | none => exact ⟨two, two_rival⟩
+  | some b =>
+    cases b
+    · exact ⟨one, one_weak⟩
+    · exact complete_live
+
+def baseline (active : Prop) : Baseline Criterion Criterion (M (Fin 4)) :=
+  fromTheories (Fin 4) theory (fun _ => True) evidence (fun _ => active) live
+
+def target (m : M (Fin 4)) : Prop := Sat m unique
+
+theorem weak_open (active : Prop) : Open (baseline active) (some false) target :=
+  ⟨True.intro,
+    ⟨one, own_model_in_cell (baseline active) (some false) one True.intro one_weak, one_unique⟩,
+    ⟨two, own_model_in_cell (baseline active) (some false) two True.intro two_weak, two_not_unique⟩⟩
+
+theorem coarse_open (c : Criterion) : Open (baseline False) c target :=
+  ⟨True.intro,
+    ⟨one, ⟨some false, True.intro, fun _ h => False.elim h, one_weak⟩, one_unique⟩,
+    ⟨two, ⟨some false, True.intro, fun _ h => False.elim h, two_weak⟩, two_not_unique⟩⟩
+
+theorem fine_positive : Positive (baseline True) (some true) target := by
+  refine ⟨True.intro, ?_⟩
+  rintro m ⟨d, _, he, hm⟩
+  have hd : (some true : Criterion) = d := (he (some true) True.intro).mp rfl
+  subst d
+  exact with_perfections_entails_unique (Fin 4) m hm
+
+theorem fine_negative : Positive (baseline True) none (fun m => ¬ target m) := by
+  refine ⟨True.intro, ?_⟩
+  rintro m ⟨d, _, he, hm⟩
+  have hd : (none : Criterion) = d := (he none True.intro).mp rfl
+  subst d
+  exact (sat_neg m unique).mp (rival_entails_negative (Fin 4) m hm)
+
+theorem fine_both_possible :
+    Possible (baseline True) target ∧ Possible (baseline True) (fun m => ¬ target m) :=
+  ⟨⟨some true, fine_positive⟩, ⟨none, fine_negative⟩⟩
+
+theorem coarse_neither_possible :
+    ¬ Possible (baseline False) target ∧ ¬ Possible (baseline False) (fun m => ¬ target m) := by
+  constructor
+  · rintro ⟨c, hc⟩
+    obtain ⟨m, hm, hn⟩ := (coarse_open c).2.2
+    exact hn (hc.2 m hm)
+  · rintro ⟨c, hc⟩
+    obtain ⟨m, hm, hp⟩ := (coarse_open c).2.1
+    exact hc.2 m hm hp
+
+theorem neither_robust (active : Prop) :
+    ¬ Robust (baseline active) target ∧ ¬ Robust (baseline active) (fun m => ¬ target m) := by
+  constructor
+  · intro h
+    obtain ⟨m, hm, hn⟩ := (weak_open active).2.2
+    exact hn ((h.2 (some false) True.intro).2 m hm)
+  · intro h
+    obtain ⟨m, hm, hp⟩ := (weak_open active).2.1
+    exact (h.2 (some false) True.intro).2 m hm hp
+
+end OIT.AquinasFOLExpanded
+
+#print axioms OIT.AquinasFOLExpanded.plural_exact
+#print axioms OIT.AquinasFOLExpanded.plural_implies_not_unique
+#print axioms OIT.AquinasFOLExpanded.not_unique_implies_plural
+#print axioms OIT.AquinasFOLExpanded.plural_exact_negation
+#print axioms OIT.AquinasFOLExpanded.one_weak
+#print axioms OIT.AquinasFOLExpanded.two_weak
+#print axioms OIT.AquinasFOLExpanded.two_rival
+#print axioms OIT.AquinasFOLExpanded.rival_entails_negative
+#print axioms OIT.AquinasFOLExpanded.natOne_domain_infinite_witness
+#print axioms OIT.AquinasFOLExpanded.natTwo_domain_infinite_witness
+#print axioms OIT.AquinasFOLExpanded.natOne_weak
+#print axioms OIT.AquinasFOLExpanded.natTwo_weak
+#print axioms OIT.AquinasFOLExpanded.natOne_unique
+#print axioms OIT.AquinasFOLExpanded.natTwo_plural
+#print axioms OIT.AquinasFOLExpanded.nat_both_polarities
+#print axioms OIT.AquinasFOLExpanded.nat_complete_live
+#print axioms OIT.AquinasFOLExpanded.nat_rival_live
+#print axioms OIT.AquinasFOLExpanded.live
+#print axioms OIT.AquinasFOLExpanded.weak_open
+#print axioms OIT.AquinasFOLExpanded.coarse_open
+#print axioms OIT.AquinasFOLExpanded.fine_positive
+#print axioms OIT.AquinasFOLExpanded.fine_negative
+#print axioms OIT.AquinasFOLExpanded.fine_both_possible
+#print axioms OIT.AquinasFOLExpanded.coarse_neither_possible
+#print axioms OIT.AquinasFOLExpanded.neither_robust
