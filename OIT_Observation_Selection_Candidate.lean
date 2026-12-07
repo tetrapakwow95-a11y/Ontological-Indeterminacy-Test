@@ -3374,3 +3374,183 @@ end OIT.ModelClassRestriction
 #print axioms OIT.ModelClassRestriction.BoundedExample.bounded_positive
 #print axioms OIT.ModelClassRestriction.BoundedExample.full_open
 #print axioms OIT.ModelClassRestriction.BoundedExample.every_bound_can_miss
+
+
+/-!
+Third review cycle, I: object-language reconstruction of the second
+argument in Aquinas, ST I q.11 a.3, respondeo (perfection).
+Source: https://www.newadvent.org/summa/1011.htm
+Only the second of three arguments is reconstructed. God existence is
+a contextual premise, not proved here. Perfections are represented by
+individuals satisfying a unary sort predicate; this is an interpretive
+encoding choice, not a claim that Aquinas reifies perfection tokens.
+No claim of historical completeness or independent warrant.
+-/
+namespace OIT.AquinasPerfectionFOL
+
+open OIT.RelationalFOLBridge
+
+inductive Symbol where
+  | god
+  | perfection
+  | has
+  deriving DecidableEq
+
+def arity : Symbol → Nat
+  | .god => 1
+  | .perfection => 1
+  | .has => 2
+
+abbrev F (n : Nat) := Formula Symbol arity n
+abbrev S := Sentence Symbol arity
+abbrev T := Theory Symbol arity
+abbrev M (D : Type) := RelModel Symbol arity D
+
+def god {n : Nat} (x : Fin n) : F n := .rel .god (fun _ => x)
+def perf {n : Nat} (p : Fin n) : F n := .rel .perfection (fun _ => p)
+def has {n : Nat} (p x : Fin n) : F n :=
+  .rel .has (fun i => Fin.cases p (fun _ => x) i)
+
+def impF {n : Nat} (p q : F n) : F n := .neg (.conj p (.neg q))
+def iffF {n : Nat} (p q : F n) : F n := .conj (impF p q) (impF q p)
+def exF {n : Nat} (p : F (n+1)) : F n := .neg (.all (.neg p))
+
+def existsGod : S := exF (god 0)
+def existsPerfection : S := exF (perf 0)
+def full : S :=
+  .all (.all (impF (.conj (god 1) (perf 0)) (has 0 1)))
+def separation : S :=
+  .all (.all (impF
+    (.conj (god 1) (.conj (god 0) (.neg (.equal 1 0))))
+    (exF (.conj (perf 0) (.neg (iffF (has 0 2) (has 0 1)))))))
+def unique : S := .all (.all (impF (.conj (god 1) (god 0)) (.equal 1 0)))
+
+variable {D : Type}
+
+abbrev Dom (m : M D) := {d : D // m.domain d}
+
+def G (m : M D) (x : Dom m) : Prop := m.interp .god (fun _ => x)
+def K (m : M D) (p : Dom m) : Prop := m.interp .perfection (fun _ => p)
+def H (m : M D) (p x : Dom m) : Prop :=
+  m.interp .has (fun i => Fin.cases p (fun _ => x) i)
+
+theorem realize_god (m : M D) {n : Nat} (x : Fin n) (v : Fin n → Dom m) :
+    realize m (god x) v ↔ G m (v x) := Iff.rfl
+
+theorem realize_perf (m : M D) {n : Nat} (p : Fin n) (v : Fin n → Dom m) :
+    realize m (perf p) v ↔ K m (v p) := Iff.rfl
+
+theorem realize_has (m : M D) {n : Nat} (p x : Fin n) (v : Fin n → Dom m) :
+    realize m (has p x) v ↔ H m (v p) (v x) := by
+  have he : (fun i : Fin 2 => v (Fin.cases p (fun _ => x) i)) =
+      (fun i : Fin 2 => Fin.cases (v p) (fun _ => v x) i) := by
+    funext i
+    fin_cases i <;> rfl
+  change m.interp .has (fun i => v (Fin.cases p (fun _ => x) i)) ↔
+    m.interp .has (fun i => Fin.cases (v p) (fun _ => v x) i)
+  rw [he]
+
+theorem realize_imp (m : M D) {n : Nat} (p q : F n) (v : Fin n → Dom m) :
+    realize m (impF p q) v ↔ (realize m p v → realize m q v) := by
+  classical
+  change (¬ (realize m p v ∧ ¬ realize m q v)) ↔ _
+  tauto
+
+theorem realize_iff (m : M D) {n : Nat} (p q : F n) (v : Fin n → Dom m) :
+    realize m (iffF p q) v ↔ (realize m p v ↔ realize m q v) := by
+  change (realize m (impF p q) v ∧ realize m (impF q p) v) ↔ _
+  rw [realize_imp, realize_imp]
+  exact ⟨fun h => ⟨h.1, h.2⟩, fun h => ⟨h.mp, h.mpr⟩⟩
+
+theorem realize_ex (m : M D) {n : Nat} (p : F (n+1)) (v : Fin n → Dom m) :
+    realize m (exF p) v ↔ ∃ d : Dom m, realize m p (Fin.cases d v) := by
+  classical
+  change (¬ ∀ d : Dom m, ¬ realize m p (Fin.cases d v)) ↔ _
+  constructor
+  · intro h
+    by_contra hn
+    apply h
+    intro d hd
+    exact hn ⟨d, hd⟩
+  · rintro ⟨d, hd⟩ h
+    exact h d hd
+
+theorem exists_god_exact (m : M D) : Sat m existsGod ↔ ∃ x, G m x := by
+  simp only [Sat, existsGod, realize_ex, realize_god] <;> rfl
+
+theorem exists_perfection_exact (m : M D) :
+    Sat m existsPerfection ↔ ∃ p, K m p := by
+  simp only [Sat, existsPerfection, realize_ex, realize_perf] <;> rfl
+
+theorem full_exact (m : M D) :
+    Sat m full ↔ ∀ x p, (G m x ∧ K m p) → H m p x := by
+  simp only [Sat, full, realize, realize_imp, realize_god, realize_perf, realize_has] <;> rfl
+
+theorem separation_exact (m : M D) :
+    Sat m separation ↔ ∀ x y, (G m x ∧ G m y ∧ x ≠ y) →
+      ∃ p, K m p ∧ ¬ (H m p x ↔ H m p y) := by
+  simp only [Sat, separation, realize, realize_imp, realize_ex, realize_iff,
+    realize_god, realize_perf, realize_has] <;> rfl
+
+theorem unique_exact (m : M D) :
+    Sat m unique ↔ ∀ x y, (G m x ∧ G m y) → x = y := by
+  simp only [Sat, unique, realize, realize_imp, realize_god] <;> rfl
+
+def reduced : T := fun s => s = existsGod ∨ s = full
+def complete : T := Add reduced separation
+def withPerfections : T := Add complete existsPerfection
+
+theorem full_and_separation (m : M D) (hf : Sat m full)
+    (hs : Sat m separation) : Sat m unique := by
+  classical
+  apply (unique_exact m).mpr
+  intro x y hg
+  by_contra hn
+  obtain ⟨p, hk, hd⟩ := (separation_exact m).mp hs x y ⟨hg.1, hg.2, hn⟩
+  have hx := (full_exact m).mp hf x p ⟨hg.1, hk⟩
+  have hy := (full_exact m).mp hf y p ⟨hg.2, hk⟩
+  exact hd ⟨fun _ => hy, fun _ => hx⟩
+
+theorem unique_implies_separation (m : M D) (hu : Sat m unique) :
+    Sat m separation := by
+  apply (separation_exact m).mpr
+  intro x y hg
+  exact False.elim (hg.2.2 ((unique_exact m).mp hu x y ⟨hg.1, hg.2.1⟩))
+
+theorem relative_equivalence (m : M D) (hf : Sat m full) :
+    Sat m separation ↔ Sat m unique :=
+  ⟨full_and_separation m hf, unique_implies_separation m⟩
+
+theorem complete_entails_unique (D : Type) : Entails D complete unique := by
+  intro m hm
+  obtain ⟨hr, hs⟩ := (models_add reduced separation m).mp hm
+  exact full_and_separation m (hr full (Or.inr rfl)) hs
+
+theorem complete_entails_exists (D : Type) : Entails D complete existsGod := by
+  intro m hm
+  exact ((models_add reduced separation m).mp hm).1 existsGod (Or.inl rfl)
+
+theorem with_perfections_entails_unique (D : Type) :
+    Entails D withPerfections unique := by
+  intro m hm
+  exact complete_entails_unique D m ((models_add complete existsPerfection m).mp hm).1
+
+end OIT.AquinasPerfectionFOL
+
+#print axioms OIT.AquinasPerfectionFOL.realize_god
+#print axioms OIT.AquinasPerfectionFOL.realize_perf
+#print axioms OIT.AquinasPerfectionFOL.realize_has
+#print axioms OIT.AquinasPerfectionFOL.realize_imp
+#print axioms OIT.AquinasPerfectionFOL.realize_iff
+#print axioms OIT.AquinasPerfectionFOL.realize_ex
+#print axioms OIT.AquinasPerfectionFOL.exists_god_exact
+#print axioms OIT.AquinasPerfectionFOL.exists_perfection_exact
+#print axioms OIT.AquinasPerfectionFOL.full_exact
+#print axioms OIT.AquinasPerfectionFOL.separation_exact
+#print axioms OIT.AquinasPerfectionFOL.unique_exact
+#print axioms OIT.AquinasPerfectionFOL.full_and_separation
+#print axioms OIT.AquinasPerfectionFOL.unique_implies_separation
+#print axioms OIT.AquinasPerfectionFOL.relative_equivalence
+#print axioms OIT.AquinasPerfectionFOL.complete_entails_unique
+#print axioms OIT.AquinasPerfectionFOL.complete_entails_exists
+#print axioms OIT.AquinasPerfectionFOL.with_perfections_entails_unique
