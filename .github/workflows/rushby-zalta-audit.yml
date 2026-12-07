@@ -1,0 +1,41 @@
+name: Rushby-Zalta research Lean audit
+on:
+  push:
+    branches: ['research/rushby-zalta']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean toolchain
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
+      - name: Check both independent modules
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          mkdir -p audit-logs
+          for spec in OIT_Rushby_Zalta_Audit:20 OIT_Rushby_Zalta_PhaseII:16; do
+            file="${spec%:*}"
+            expected="${spec#*:}"
+            log="audit-logs/$file.log"
+            lean "research/rushby-zalta/$file.lean" 2>&1 | tee "$log"
+            if grep -E 'sorryAx|error:|declaration uses .sorry.' "$log"; then exit 1; fi
+            actual=$(grep -Ec 'depends on axioms:|does not depend on any axioms' "$log" || true)
+            test "$actual" -eq "$expected"
+            python3 -c 'import re,sys; allowed={"propext","Classical.choice","Quot.sound"}; found=[x.strip() for g in re.findall(r"depends on axioms: \[([^\]]*)\]",open(sys.argv[1]).read()) for x in g.split(",") if x.strip()]; assert set(found)<=allowed, set(found)-allowed' "$log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rushby-zalta-audit-logs
+          path: audit-logs/
