@@ -235,8 +235,8 @@ def commonWitnesses : List Witness := [
   { name := "source-lattice/C_common_omit_lemma2_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,3,1,3,144,0], formulas := [13,20,14,21,23,24,29] },
   { name := "source-lattice/C_common_omit_p1_negative.out", consts := [0,0,0,0,0,0], tables := [0,0,0,0,0,0,1,0,0,0], formulas := [13,20,21,22,23,24,29] },
   { name := "source-lattice/C_common_omit_p2_negative.out", consts := [0,0,0,1,1,0], tables := [0,0,0,0,0,1,1,1,16,1], formulas := [13,20,14,22,23,24,29] },
-  { name := "source-lattice/C_common_omit_sortNG_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,1,0,1,16,0], formulas := [13,14,21,22,23,24,29] },
-  { name := "source-lattice/C_common_omit_uniqueEx_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,1,1,1,16,0], formulas := [13,20,14,21,22,24,29] }
+  { name := "source-lattice/C_common_omit_sortNG_negative.out", consts := [0,0,0,1,1,0], tables := [0,0,0,0,0,1,0,1,16,0], formulas := [13,14,21,22,23,24,29] },
+  { name := "source-lattice/C_common_omit_uniqueEx_negative.out", consts := [0,0,0,1,1,0], tables := [0,0,0,0,0,1,1,1,16,0], formulas := [13,20,14,21,22,24,29] }
 ]
 
 theorem common_count : commonWitnesses.length = 17 := by decide
