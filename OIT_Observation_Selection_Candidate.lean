@@ -2144,3 +2144,248 @@ end OIT.ObservationOptimization
 #print axioms OIT.ObservationOptimization.Example.no_uniform_package
 #print axioms OIT.ObservationOptimization.Example.local_optimum_not_uniform
 #eval Lean.versionString
+
+/-!
+Phase VII: explicit relational first-order semantics with equality.
+Syntax is indexed by the number of free variables; quantifiers bind
+the newest variable (index zero). Relation symbols have arbitrary
+specified finite arity, including zero. There are no function symbols.
+Models have nonempty domains represented as subsets of an ambient
+type D. Consequence is relative to this class, not automatically
+unrestricted Tarskian consequence across all cardinalities.
+The bridge is semantic, not an assertion of a decision procedure.
+-/
+namespace OIT.RelationalFOLBridge
+
+open OIT.UnifiedFramework
+open OIT.ObservationSelection
+open OIT.CentralMetaTheorem (Agree)
+
+inductive Formula (S : Type) (arity : S → Nat) : Nat → Type
+  | equal {n : Nat} (i j : Fin n) : Formula S arity n
+  | rel {n : Nat} (r : S) (args : Fin (arity r) → Fin n) : Formula S arity n
+  | bot {n : Nat} : Formula S arity n
+  | neg {n : Nat} (p : Formula S arity n) : Formula S arity n
+  | conj {n : Nat} (p q : Formula S arity n) : Formula S arity n
+  | all {n : Nat} (p : Formula S arity (n + 1)) : Formula S arity n
+
+abbrev Sentence (S : Type) (arity : S → Nat) := Formula S arity 0
+
+structure RelModel (S : Type) (arity : S → Nat) (D : Type) where
+  domain : D → Prop
+  nonempty : ∃ d, domain d
+  interp : (r : S) → (Fin (arity r) → {d : D // domain d}) → Prop
+
+variable {S D C I : Type} {arity : S → Nat}
+
+def realize (M : RelModel S arity D) :
+    {n : Nat} → Formula S arity n → (Fin n → {d : D // M.domain d}) → Prop
+  | _, .equal i j, v => v i = v j
+  | _, .rel r args, v => M.interp r (fun i => v (args i))
+  | _, .bot, _ => False
+  | _, .neg p, v => ¬ realize M p v
+  | _, .conj p q, v => realize M p v ∧ realize M q v
+  | _, .all p, v => ∀ d : {d : D // M.domain d}, realize M p (Fin.cases d v)
+
+def Sat (M : RelModel S arity D) (p : Sentence S arity) : Prop :=
+  realize M p (fun i => Fin.elim0 i)
+
+abbrev Theory (S : Type) (arity : S → Nat) := Sentence S arity → Prop
+
+def Models (T : Theory S arity) (M : RelModel S arity D) : Prop :=
+  ∀ p, T p → Sat M p
+
+def Satisfiable (D : Type) (T : Theory S arity) : Prop :=
+  ∃ M : RelModel S arity D, Models T M
+
+def Entails (D : Type) (T : Theory S arity) (p : Sentence S arity) : Prop :=
+  ∀ M : RelModel S arity D, Models T M → Sat M p
+
+def Add (T : Theory S arity) (p : Sentence S arity) : Theory S arity :=
+  fun q => T q ∨ q = p
+
+theorem sat_neg (M : RelModel S arity D) (p : Sentence S arity) :
+    Sat M (.neg p) ↔ ¬ Sat M p := Iff.rfl
+
+theorem models_add (T : Theory S arity) (p : Sentence S arity)
+    (M : RelModel S arity D) :
+    Models (Add T p) M ↔ Models T M ∧ Sat M p := by
+  constructor
+  · intro h
+    exact ⟨fun q hq => h q (Or.inl hq), h p (Or.inr rfl)⟩
+  · rintro ⟨ht, hp⟩ q (hq | hq)
+    · exact ht q hq
+    · subst q
+      exact hp
+
+theorem entails_iff_no_countermodel (T : Theory S arity) (p : Sentence S arity) :
+    Entails D T p ↔ ¬ Satisfiable D (Add T (.neg p)) := by
+  classical
+  constructor
+  · rintro h ⟨M, hM⟩
+    obtain ⟨ht, hn⟩ := (models_add T (.neg p) M).mp hM
+    exact (sat_neg M p).mp hn (h M ht)
+  · intro h M ht
+    by_contra hn
+    exact h ⟨M, (models_add T (.neg p) M).mpr ⟨ht, (sat_neg M p).mpr hn⟩⟩
+
+def fromTheories (D : Type) (T : C → Theory S arity)
+    (admit : C → Prop) (ev : I → C → Prop) (active : I → Prop)
+    (live : ∀ c, admit c → Satisfiable D (T c)) :
+    Baseline C I (RelModel S arity D) where
+  admit := admit
+  evidence := ev
+  active := active
+  models := fun c M => Models (T c) M
+  live := live
+
+section Bridge
+
+variable (T : C → Theory S arity)
+variable (admit : C → Prop) (ev : I → C → Prop) (active : I → Prop)
+variable (live : ∀ c, admit c → Satisfiable D (T c))
+
+local notation "b" => fromTheories D T admit ev active live
+
+theorem positive_exact (c : C) (p : Sentence S arity) :
+    Positive b c (fun M => Sat M p) ↔
+      admit c ∧ ∀ d, admit d → Agree ev active c d → Entails D (T d) p := by
+  constructor
+  · rintro ⟨hc, h⟩
+    exact ⟨hc, fun d hd he M hm => h M ⟨d, hd, he, hm⟩⟩
+  · rintro ⟨hc, h⟩
+    refine ⟨hc, ?_⟩
+    rintro M ⟨d, hd, he, hm⟩
+    exact h d hd he M hm
+
+theorem possible_exact (p : Sentence S arity) :
+    Possible b (fun M => Sat M p) ↔
+      ∃ c, admit c ∧ ∀ d, admit d → Agree ev active c d → Entails D (T d) p := by
+  constructor
+  · rintro ⟨c, hc⟩
+    exact ⟨c, (positive_exact T admit ev active live c p).mp hc⟩
+  · rintro ⟨c, hc⟩
+    exact ⟨c, (positive_exact T admit ev active live c p).mpr hc⟩
+
+theorem robust_exact (p : Sentence S arity) :
+    Robust b (fun M => Sat M p) ↔
+      (∃ c, admit c) ∧ ∀ d, admit d → Entails D (T d) p := by
+  constructor
+  · rintro ⟨hex, h⟩
+    refine ⟨hex, ?_⟩
+    intro d hd
+    exact ((positive_exact T admit ev active live d p).mp (h d hd)).2 d hd
+      (fun _ _ => Iff.rfl)
+  · rintro ⟨hex, h⟩
+    exact ⟨hex, fun c hc => (positive_exact T admit ev active live c p).mpr
+      ⟨hc, fun d hd _ => h d hd⟩⟩
+
+theorem bad_exact (d : C) (p : Sentence S arity) :
+    Bad b (fun M => Sat M p) d ↔
+      admit d ∧ Satisfiable D (Add (T d) (.neg p)) := by
+  constructor
+  · rintro ⟨hd, M, hm, hn⟩
+    exact ⟨hd, M, (models_add (T d) (.neg p) M).mpr ⟨hm, (sat_neg M p).mpr hn⟩⟩
+  · rintro ⟨hd, M, hm⟩
+    obtain ⟨ht, hn⟩ := (models_add (T d) (.neg p) M).mp hm
+    exact ⟨hd, M, ht, (sat_neg M p).mp hn⟩
+
+theorem open_exact (c : C) (p : Sentence S arity) :
+    Open b c (fun M => Sat M p) ↔
+      admit c ∧
+      (∃ d, admit d ∧ Agree ev active c d ∧ Satisfiable D (Add (T d) p)) ∧
+      (∃ e, admit e ∧ Agree ev active c e ∧ Satisfiable D (Add (T e) (.neg p))) := by
+  constructor
+  · rintro ⟨hc, ⟨M, ⟨d, hd, he, hm⟩, hp⟩, ⟨N, ⟨e, hf, hg, hn⟩, hnp⟩⟩
+    exact ⟨hc, ⟨d, hd, he, M, (models_add (T d) p M).mpr ⟨hm, hp⟩⟩,
+      ⟨e, hf, hg, N, (models_add (T e) (.neg p) N).mpr ⟨hn, (sat_neg N p).mpr hnp⟩⟩⟩
+  · rintro ⟨hc, ⟨d, hd, he, M, hm⟩, ⟨e, hf, hg, N, hn⟩⟩
+    obtain ⟨ht, hp⟩ := (models_add (T d) p M).mp hm
+    obtain ⟨hu, hnp⟩ := (models_add (T e) (.neg p) N).mp hn
+    exact ⟨hc, ⟨M, ⟨d, hd, he, ht⟩, hp⟩,
+      ⟨N, ⟨e, hf, hg, hu⟩, (sat_neg N p).mp hnp⟩⟩
+
+theorem observation_exact (c : C) (p : Sentence S arity) (s : Finset I) :
+    Positive (withObs b s) c (fun M => Sat M p) ↔
+      admit c ∧ ∀ d, admit d → Satisfiable D (Add (T d) (.neg p)) →
+        ∃ i, i ∈ s ∧ ¬ (ev i c ↔ ev i d) := by
+  constructor
+  · intro h
+    obtain ⟨hc, hh⟩ := (positive_iff_hits b c (fun M => Sat M p) s).mp h
+    exact ⟨hc, fun d hd hn => hh d ((bad_exact T admit ev active live d p).mpr ⟨hd, hn⟩)⟩
+  · rintro ⟨hc, hh⟩
+    refine (positive_iff_hits b c (fun M => Sat M p) s).mpr ⟨hc, ?_⟩
+    intro d hd
+    obtain ⟨ha, hn⟩ := (bad_exact T admit ev active live d p).mp hd
+    exact hh d ha hn
+
+-- Opposite witnesses may come from different compatible theories.
+-- This is not a claim of independence within each individual theory.
+theorem own_independence_implies_open (c : C) (p : Sentence S arity)
+    (hc : admit c) (hp : Satisfiable D (Add (T c) p))
+    (hn : Satisfiable D (Add (T c) (.neg p))) :
+    Open b c (fun M => Sat M p) :=
+  (open_exact T admit ev active live c p).mpr
+    ⟨hc, ⟨c, hc, fun _ _ => Iff.rfl, hp⟩, ⟨c, hc, fun _ _ => Iff.rfl, hn⟩⟩
+
+end Bridge
+
+namespace Example
+
+abbrev A : Unit → Nat := fun _ => 2
+abbrev M := RelModel Unit A Bool
+
+def singleton : M where
+  domain := fun d => d = false
+  nonempty := ⟨false, rfl⟩
+  interp := fun _ _ => False
+
+def doubleton : M where
+  domain := fun _ => True
+  nonempty := ⟨false, True.intro⟩
+  interp := fun _ _ => False
+
+def unique : Sentence Unit A :=
+  .all (.all (.equal (0 : Fin 2) (1 : Fin 2)))
+
+def emptyTheory : Theory Unit A := fun _ => False
+
+theorem singleton_unique : Sat singleton unique := by
+  change ∀ x : {d : Bool // d = false}, ∀ y : {d : Bool // d = false}, y = x
+  intro x y
+  exact Subtype.ext (y.property.trans x.property.symm)
+
+theorem doubleton_not_unique : ¬ Sat doubleton unique := by
+  change ¬ (∀ x : {d : Bool // True}, ∀ y : {d : Bool // True}, y = x)
+  intro h
+  have he := congrArg Subtype.val (h ⟨false, True.intro⟩ ⟨true, True.intro⟩)
+  cases he
+
+theorem empty_indeterminate :
+    Satisfiable Bool (Add emptyTheory unique) ∧
+    Satisfiable Bool (Add emptyTheory (.neg unique)) := by
+  refine ⟨⟨singleton, (models_add emptyTheory unique singleton).mpr ⟨?_, singleton_unique⟩⟩,
+    ⟨doubleton, (models_add emptyTheory (.neg unique) doubleton).mpr
+      ⟨?_, (sat_neg doubleton unique).mpr doubleton_not_unique⟩⟩⟩
+  · intro p hp
+    exact False.elim hp
+  · intro p hp
+    exact False.elim hp
+
+end Example
+end OIT.RelationalFOLBridge
+
+#print axioms OIT.RelationalFOLBridge.sat_neg
+#print axioms OIT.RelationalFOLBridge.models_add
+#print axioms OIT.RelationalFOLBridge.entails_iff_no_countermodel
+#print axioms OIT.RelationalFOLBridge.positive_exact
+#print axioms OIT.RelationalFOLBridge.possible_exact
+#print axioms OIT.RelationalFOLBridge.robust_exact
+#print axioms OIT.RelationalFOLBridge.bad_exact
+#print axioms OIT.RelationalFOLBridge.open_exact
+#print axioms OIT.RelationalFOLBridge.observation_exact
+#print axioms OIT.RelationalFOLBridge.own_independence_implies_open
+#print axioms OIT.RelationalFOLBridge.Example.singleton_unique
+#print axioms OIT.RelationalFOLBridge.Example.doubleton_not_unique
+#print axioms OIT.RelationalFOLBridge.Example.empty_indeterminate
+#eval Lean.versionString
