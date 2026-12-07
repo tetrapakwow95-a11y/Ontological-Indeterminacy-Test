@@ -1924,3 +1924,223 @@ end OIT.ObservationSelection
 #print axioms OIT.ObservationSelection.Example.pair_minimal
 #print axioms OIT.ObservationSelection.Example.different_cardinalities
 #eval Lean.versionString
+
+/-!
+Phase VI: finite observation optimization across baseline families.
+All claims are relative to a declared pool, fixed center and target.
+Uniform local positive licensing is not the global Robust predicate.
+Existence is classical and does not imply effective countermodel search.
+-/
+namespace OIT.ObservationOptimization
+
+open OIT.UnifiedFramework
+open OIT.ObservationSelection
+
+variable {C I W K : Type}
+
+def Optimal (P : Finset I → Prop) (pool s : Finset I) : Prop :=
+  s ⊆ pool ∧ P s ∧ ∀ t : Finset I, t ⊆ pool → P t → s.card ≤ t.card
+
+theorem optimal_exists (P : Finset I → Prop) (pool : Finset I)
+    (h : ∃ s : Finset I, s ⊆ pool ∧ P s) :
+    ∃ s : Finset I, Optimal P pool s := by
+  classical
+  have hex : ∃ n : Nat, ∃ s : Finset I, s ⊆ pool ∧ P s ∧ s.card = n := by
+    obtain ⟨s, hs, hp⟩ := h
+    exact ⟨s.card, s, hs, hp, rfl⟩
+  obtain ⟨s, hs, hp, hc⟩ := Nat.find_spec hex
+  refine ⟨s, hs, hp, ?_⟩
+  intro t ht hpt
+  rw [hc]
+  exact Nat.find_min' hex ⟨t, ht, hpt, rfl⟩
+
+theorem optimal_is_minimal (P : Finset I → Prop) (pool s : Finset I)
+    (h : Optimal P pool s) :
+    P s ∧ ∀ t : Finset I, t ⊂ s → ¬ P t := by
+  refine ⟨h.2.1, ?_⟩
+  intro t ht hp
+  have hle := h.2.2 t (fun i hi => h.1 (ht.subset hi)) hp
+  exact (not_lt_of_ge hle) (Finset.card_lt_card ht)
+
+theorem optimal_obs_exists (b : Baseline C I W) (c : C) (q : W → Prop)
+    (pool : Finset I) (hp : Positive (withObs b pool) c q) :
+    ∃ s : Finset I, Optimal (fun t => Positive (withObs b t) c q) pool s :=
+  optimal_exists _ pool ⟨pool, fun _ hi => hi, hp⟩
+
+theorem optimal_obs_minimal (b : Baseline C I W) (c : C) (q : W → Prop)
+    (pool s : Finset I) (h : Optimal (fun t => Positive (withObs b t) c q) pool s) :
+    MinimalObs b c q s :=
+  optimal_is_minimal _ pool s h
+
+-- Each baseline may vary admission, evidence and reconstruction.
+-- The same observation set and the same center must work in all.
+def UniformPositive (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) : Prop :=
+  ∀ k, Positive (withObs (f k) s) c q
+
+theorem uniform_hits_exact (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) :
+    UniformPositive f c q s ↔ ∀ k, (f k).admit c ∧ Hits (f k) c q s := by
+  constructor
+  · intro h k
+    exact (positive_iff_hits (f k) c q s).mp (h k)
+  · intro h k
+    exact (positive_iff_hits (f k) c q s).mpr (h k)
+
+theorem uniform_mono (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (s t : Finset I) (hst : s ⊆ t) (h : UniformPositive f c q s) :
+    UniformPositive f c q t :=
+  fun k => positive_mono (f k) c q s t hst (h k)
+
+theorem uniform_feasibility (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (pool : Finset I) :
+    (∃ s : Finset I, s ⊆ pool ∧ UniformPositive f c q s) ↔
+      ∀ k, ∃ s : Finset I, s ⊆ pool ∧ Positive (withObs (f k) s) c q := by
+  constructor
+  · rintro ⟨s, hs, hp⟩ k
+    exact ⟨s, hs, hp k⟩
+  · intro h
+    refine ⟨pool, fun _ hi => hi, ?_⟩
+    intro k
+    obtain ⟨s, hs, hp⟩ := h k
+    exact positive_mono (f k) c q s pool hs hp
+
+theorem uniform_optimal_exists (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (pool : Finset I)
+    (h : ∀ k, ∃ s : Finset I, s ⊆ pool ∧ Positive (withObs (f k) s) c q) :
+    ∃ s : Finset I, Optimal (UniformPositive f c q) pool s :=
+  optimal_exists _ pool ((uniform_feasibility f c q pool).mpr h)
+
+theorem uniform_obstruction (f : K → Baseline C I W) (k : K)
+    (c d : C) (q : W → Prop) (pool s : Finset I) (hs : s ⊆ pool)
+    (hd : Bad (f k) q d)
+    (he : ∀ i, i ∈ pool → ((f k).evidence i c ↔ (f k).evidence i d)) :
+    ¬ UniformPositive f c q s :=
+  fun h => unresolved_obstruction (f k) c d q pool s hs hd he (h k)
+
+theorem uniform_restrict {J : Type} (f : K → Baseline C I W) (g : J → K)
+    (c : C) (q : W → Prop) (s : Finset I)
+    (h : UniformPositive f c q s) :
+    UniformPositive (fun j => f (g j)) c q s :=
+  fun j => h (g j)
+
+-- An optimal package need not be individually minimal in every
+-- baseline. But each selected observation has a private witness
+-- in at least one member of the family.
+theorem uniform_private [DecidableEq I] (f : K → Baseline C I W)
+    (c : C) (q : W → Prop) (pool s : Finset I)
+    (h : Optimal (UniformPositive f c q) pool s) (i : I) (hi : i ∈ s) :
+    ∃ k, PrivateWitness (f k) c q s i := by
+  classical
+  have hm := optimal_is_minimal _ pool s h
+  have hnot := hm.2 (s.erase i) (Finset.erase_ssubset hi)
+  have hk : ∃ k, ¬ Positive (withObs (f k) (s.erase i)) c q := by
+    by_contra hn
+    apply hnot
+    intro k
+    by_contra hnk
+    exact hn ⟨k, hnk⟩
+  obtain ⟨k, hk⟩ := hk
+  have hp := hm.1 k
+  have hnh : ¬ Hits (f k) c q (s.erase i) :=
+    fun hh => hk ((positive_iff_hits (f k) c q _).mpr ⟨hp.1, hh⟩)
+  have hex : ∃ d, Bad (f k) q d ∧
+      ∀ j, j ∈ s.erase i → ((f k).evidence j c ↔ (f k).evidence j d) := by
+    by_contra he
+    apply hnh
+    intro d hd
+    by_contra hh
+    apply he
+    refine ⟨d, hd, ?_⟩
+    intro j hj
+    by_contra hne
+    exact hh ⟨j, hj, hne⟩
+  obtain ⟨d, hd, he⟩ := hex
+  refine ⟨k, d, hd, ?_, ?_⟩
+  · obtain ⟨j, hj, hs⟩ := ((positive_iff_hits (f k) c q s).mp hp).2 d hd
+    by_cases hji : j = i
+    · subst j
+      exact hs
+    · exact False.elim (hs (he j (Finset.mem_erase.mpr ⟨hji, hj⟩)))
+  · intro j hj hji
+    exact he j (Finset.mem_erase.mpr ⟨hji, hj⟩)
+
+namespace Example
+open OIT.ObservationSelection.Example
+
+theorem singleton_optimal :
+    Optimal (fun s => Positive (withObs baseline s) 0 target)
+      (Finset.univ : Finset (Fin 3)) ({0} : Finset (Fin 3)) := by
+  refine ⟨fun i _ => Finset.mem_univ i, singleton_minimal.1, ?_⟩
+  intro t _ hp
+  have hn : t.Nonempty := by
+    rcases (center_exact t).mp hp with h0 | h12
+    · exact ⟨0, h0⟩
+    · exact ⟨1, h12.1⟩
+  have hc := Finset.card_pos.mpr hn
+  simpa using hc
+
+theorem pair_not_optimal :
+    ¬ Optimal (fun s => Positive (withObs baseline s) 0 target)
+      (Finset.univ : Finset (Fin 3)) ({1, 2} : Finset (Fin 3)) := by
+  intro h
+  have hc := h.2.2 ({0} : Finset (Fin 3)) (fun i _ => Finset.mem_univ i)
+    singleton_minimal.1
+  exact (by decide : ¬ (({1, 2} : Finset (Fin 3)).card ≤
+    ({0} : Finset (Fin 3)).card)) hc
+
+theorem minimal_not_optimal :
+    MinimalObs baseline 0 target ({1, 2} : Finset (Fin 3)) ∧
+    ¬ Optimal (fun s => Positive (withObs baseline s) 0 target)
+      (Finset.univ : Finset (Fin 3)) ({1, 2} : Finset (Fin 3)) :=
+  ⟨pair_minimal, pair_not_optimal⟩
+
+-- Same reconstruction, but an uninformative evidence language.
+def blind : Baseline (Fin 3) (Fin 3) ObsWorld where
+  admit := baseline.admit
+  evidence := fun _ _ => False
+  active := baseline.active
+  models := baseline.models
+  live := baseline.live
+
+def family (k : Bool) : Baseline (Fin 3) (Fin 3) ObsWorld :=
+  if k then blind else baseline
+
+theorem blind_bad : Bad blind target 1 :=
+  (bad_exact 1).mpr (by decide)
+
+theorem no_uniform_package (s : Finset (Fin 3)) :
+    ¬ UniformPositive family 0 target s := by
+  intro h
+  have hp : Positive (withObs blind s) 0 target := by
+    simpa [family] using h true
+  exact unresolved_obstruction blind 0 1 target s s (fun _ hi => hi)
+    blind_bad (fun _ _ => Iff.rfl) hp
+
+theorem local_optimum_not_uniform :
+    Optimal (fun s => Positive (withObs baseline s) 0 target)
+      (Finset.univ : Finset (Fin 3)) ({0} : Finset (Fin 3)) ∧
+    ¬ UniformPositive family 0 target ({0} : Finset (Fin 3)) :=
+  ⟨singleton_optimal, no_uniform_package _⟩
+
+end Example
+end OIT.ObservationOptimization
+
+#print axioms OIT.ObservationOptimization.optimal_exists
+#print axioms OIT.ObservationOptimization.optimal_is_minimal
+#print axioms OIT.ObservationOptimization.optimal_obs_exists
+#print axioms OIT.ObservationOptimization.optimal_obs_minimal
+#print axioms OIT.ObservationOptimization.uniform_hits_exact
+#print axioms OIT.ObservationOptimization.uniform_mono
+#print axioms OIT.ObservationOptimization.uniform_feasibility
+#print axioms OIT.ObservationOptimization.uniform_optimal_exists
+#print axioms OIT.ObservationOptimization.uniform_obstruction
+#print axioms OIT.ObservationOptimization.uniform_restrict
+#print axioms OIT.ObservationOptimization.uniform_private
+#print axioms OIT.ObservationOptimization.Example.singleton_optimal
+#print axioms OIT.ObservationOptimization.Example.pair_not_optimal
+#print axioms OIT.ObservationOptimization.Example.minimal_not_optimal
+#print axioms OIT.ObservationOptimization.Example.blind_bad
+#print axioms OIT.ObservationOptimization.Example.no_uniform_package
+#print axioms OIT.ObservationOptimization.Example.local_optimum_not_uniform
+#eval Lean.versionString
