@@ -1,0 +1,39 @@
+name: OIT reference benchmark
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'OIT_Reference_Benchmark.js'
+      - '.github/workflows/reference-benchmark.yml'
+  pull_request:
+    paths:
+      - 'OIT_Reference_Benchmark.js'
+      - '.github/workflows/reference-benchmark.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run deterministic reference comparison
+        run: |
+          set -euo pipefail
+          node --version
+          node OIT_Reference_Benchmark.js > oit-reference-benchmark.json
+          cat oit-reference-benchmark.json
+          node -e 'const r = require("./oit-reference-benchmark.json"); if (r.allChecksPassed !== true || r.emptyAdmissionGuard !== true || r.comparisons !== 6 || r.localVerdictsCompared !== 20) process.exit(1)'
+      - name: Save benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: oit-reference-benchmark
+          path: oit-reference-benchmark.json
+          if-no-files-found: error
