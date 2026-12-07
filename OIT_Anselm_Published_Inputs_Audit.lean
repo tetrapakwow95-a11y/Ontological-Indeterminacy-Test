@@ -256,3 +256,195 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.disconnected_c_theory
 #print axioms OIT.AnselmPublishedInputs.disconnected_c_not_connected
 #print axioms OIT.AnselmPublishedInputs.literal_c_strictly_weaker_than_connected_replacement
+
+
+/-! Fifth-cycle common-target comparison. Forget only Is_the and B's
+extra name g, keeping the same ambient domain, Object, Relation1,
+Ex1, Ex2 and the five constants. This is a projection of the manually
+transcribed source inputs, not the full philosophical theories.
+-/
+namespace OIT.AnselmPublishedInputs
+
+def CommonGoal (m : Signature D) : Prop :=
+  ∃ x, UniqueMax m x ∧ m.ex1 m.existence x
+
+def SharedCore (m : Signature D) : Prop :=
+  DefMax m ∧ SortNG m ∧ CommonGoal m
+
+def BAlignment (m : Signature D) (g : D) : Prop :=
+  BDesc2 m ∧ BSort m ∧ P1 m ∧ BLemma2 m ∧ BName m g
+
+theorem aligned_name_unique (m : Signature D) (g : D)
+    (h : BAlignment m g) : UniqueMax m g := by
+  have hs := h.2.1 g m.noneGreater h.2.2.2.2
+  have hg : Max m g :=
+    ⟨hs.2, h.1 m.noneGreater hs.1
+      ⟨g, hs.2, h.2.2.2.2⟩ g hs.2 h.2.2.2.2⟩
+  obtain ⟨x, hx, hu⟩ := h.2.2.2.1 h.2.2.1
+  exact ⟨hg, fun y hy => (hu y hy).trans (hu g hg).symm⟩
+
+theorem b_goal_aligned (m : Signature D) (g : D)
+    (h : BAlignment m g) : BGoal m g ↔ CommonGoal m := by
+  have hg := aligned_name_unique m g h
+  constructor
+  · intro he
+    exact ⟨g, hg, he⟩
+  · rintro ⟨x, hx, he⟩
+    have eq : x = g := hg.2 x hx.1
+    subst x
+    exact he
+
+theorem b_c_goal_aligned (m : Signature D) (g : D)
+    (h : BAlignment m g) : BGoal m g ↔ CGoal m := by
+  have hg := aligned_name_unique m g h
+  constructor
+  · intro he
+    exact ⟨g, hg.1.1, h.2.2.2.2, he⟩
+  · rintro ⟨x, ho, hi, he⟩
+    have hs := h.2.1 x m.noneGreater hi
+    have hx : Max m x :=
+      ⟨ho, h.1 m.noneGreater hs.1 ⟨x, ho, hi⟩ x ho hi⟩
+    have eq := hg.2 x hx
+    subst x
+    exact he
+
+theorem b_shared_core (m : Signature D) (g : D)
+    (h : BTheory m g) : SharedCore m := by
+  have hn : BName m g := h.2.2.2.2.2.2.2
+  refine ⟨h.2.2.2.1, (h.2.2.1 g m.noneGreater hn).1, ?_⟩
+  apply (b_goal_aligned m g
+    ⟨h.2.1, h.2.2.1, h.2.2.2.2.1,
+      h.2.2.2.2.2.1, hn⟩).mp
+  exact literal_b_entails m g h
+
+theorem c_shared_core (m : Signature D) (h : CTheory m) :
+    SharedCore m :=
+  ⟨h.1.1, h.1.2.1, (c_goal_exact m h.1).mp (literal_c_entails m h)⟩
+
+def WithDescription (m : Signature D) (d : D → D → Prop) : Signature D :=
+  {m with isThe := d}
+
+def CanonicalDescription (m : Signature D) (x F : D) : Prop :=
+  m.obj x ∧ m.rel1 F ∧ m.ex1 F x ∧
+    ∀ z, m.obj z → m.ex1 F z → z = x
+
+def Normalized (m : Signature D) : Signature D :=
+  WithDescription m (CanonicalDescription m)
+
+theorem normalized_desc1 (m : Signature D) : BDesc1 (Normalized m) := by
+  intro F hf h
+  obtain ⟨x, ho, he, hu⟩ := h
+  exact ⟨x, ho, ho, hf, he, hu⟩
+
+theorem normalized_desc2 (m : Signature D) : BDesc2 (Normalized m) := by
+  intro F _ _ y _ hy
+  exact hy.2.2.1
+
+theorem normalized_sort (m : Signature D) : BSort (Normalized m) := by
+  intro x F h
+  exact ⟨h.2.1, h.1⟩
+
+theorem core_build_b (m : Signature D) (h : SharedCore m) :
+    ∃ g, BTheory (Normalized m) g := by
+  obtain ⟨hd, hs, x, hx, he⟩ := h
+  refine ⟨x, normalized_desc1 m, normalized_desc2 m, normalized_sort m,
+    hd, ⟨x, hx.1⟩, (fun _ => ⟨x, hx⟩), ?_, ?_⟩
+  · intro y _ hy
+    have hm : Max m y := ⟨hy.1.1, hy.1.2.2.1⟩
+    have eq := hx.2 y hm
+    subst y
+    exact False.elim (hy.2 he)
+  · exact ⟨hx.1.1, hs, hx.1.2, fun z ho hz => hx.2 z ⟨ho, hz⟩⟩
+
+theorem normalized_unique_ex (m : Signature D) (hb : Bridge m) :
+    UniqueEx (Normalized m) := by
+  intro x F h
+  constructor
+  · intro hi
+    refine ⟨hi.2.2.1, ?_⟩
+    intro z hz
+    exact (hb x z ⟨h.1, hz.1⟩).mpr (hi.2.2.2 z hz.1 hz.2).symm
+  · rintro ⟨he, hu⟩
+    refine ⟨h.1, h.2, he, ?_⟩
+    intro z ho hz
+    exact ((hb x z ⟨h.1, ho⟩).mp (hu z ⟨ho, hz⟩)).symm
+
+theorem core_build_c (m : Signature D) (h : SharedCore m) (hb : Bridge m) :
+    CTheory (Normalized m) := by
+  obtain ⟨hd, hs, x, hx, he⟩ := h
+  have bg : CBackground (Normalized m) :=
+    ⟨hd, hs, normalized_unique_ex m hb, hb⟩
+  have goal : CGoal (Normalized m) :=
+    (c_goal_exact (Normalized m) bg).mpr ⟨x, hx, he⟩
+  refine ⟨bg, ⟨x, hx.1⟩, ?_, ?_⟩
+  · intro hn
+    exact False.elim (hn goal)
+  · exact (c_lemma2_exact (Normalized m) hb).mpr (fun _ => ⟨x, hx⟩)
+
+-- Exact existential projection: no new semantic constraints are hidden
+-- in the auxiliary description predicate or B's extra name.
+theorem b_projection_exact (m : Signature D) :
+    (∃ d : D → D → Prop, ∃ g, BTheory (WithDescription m d) g) ↔
+    SharedCore m := by
+  constructor
+  · rintro ⟨d, g, h⟩
+    exact b_shared_core (WithDescription m d) g h
+  · intro h
+    obtain ⟨g, hg⟩ := core_build_b m h
+    exact ⟨CanonicalDescription m, g, hg⟩
+
+theorem c_projection_exact (m : Signature D) :
+    (∃ d : D → D → Prop, CTheory (WithDescription m d)) ↔
+    SharedCore m ∧ Bridge m := by
+  constructor
+  · rintro ⟨d, h⟩
+    exact ⟨c_shared_core (WithDescription m d) h, h.1.2.2.2⟩
+  · rintro ⟨h, hb⟩
+    exact ⟨CanonicalDescription m, core_build_c m h hb⟩
+
+theorem projections_agree_with_bridge (m : Signature D) (hb : Bridge m) :
+    (∃ d : D → D → Prop, ∃ g, BTheory (WithDescription m d) g) ↔
+    (∃ d : D → D → Prop, CTheory (WithDescription m d)) := by
+  rw [b_projection_exact, c_projection_exact]
+  exact ⟨fun h => ⟨h, hb⟩, fun h => h.1⟩
+
+-- B does not constrain Ex2(identity,...); C does. This difference
+-- survives eliminating Is_the and g if that relation is retained.
+def Unbridged : Signature Bool :=
+  {disconnectedC with ex2 := fun _ _ _ => False}
+
+theorem unbridged_core : SharedCore Unbridged := by
+  refine ⟨?_, trivial, ?_⟩
+  · intro x _
+    simp [Unbridged, disconnectedC, GW]
+  · exact ⟨false, ⟨⟨trivial, rfl⟩, fun _ hy => hy.2⟩, rfl⟩
+
+theorem unbridged_not_bridge : ¬ Bridge Unbridged := by
+  intro h
+  exact (h false false ⟨trivial, trivial⟩).mpr rfl
+
+theorem strict_projection_gap :
+    (∃ d : Bool → Bool → Prop, ∃ g, BTheory (WithDescription Unbridged d) g) ∧
+    ¬ (∃ d : Bool → Bool → Prop, CTheory (WithDescription Unbridged d)) := by
+  exact ⟨(b_projection_exact Unbridged).mpr unbridged_core,
+    fun h => unbridged_not_bridge ((c_projection_exact Unbridged).mp h).2⟩
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.aligned_name_unique
+#print axioms OIT.AnselmPublishedInputs.b_goal_aligned
+#print axioms OIT.AnselmPublishedInputs.b_c_goal_aligned
+#print axioms OIT.AnselmPublishedInputs.b_shared_core
+#print axioms OIT.AnselmPublishedInputs.c_shared_core
+#print axioms OIT.AnselmPublishedInputs.normalized_desc1
+#print axioms OIT.AnselmPublishedInputs.normalized_desc2
+#print axioms OIT.AnselmPublishedInputs.normalized_sort
+#print axioms OIT.AnselmPublishedInputs.core_build_b
+#print axioms OIT.AnselmPublishedInputs.normalized_unique_ex
+#print axioms OIT.AnselmPublishedInputs.core_build_c
+#print axioms OIT.AnselmPublishedInputs.b_projection_exact
+#print axioms OIT.AnselmPublishedInputs.c_projection_exact
+#print axioms OIT.AnselmPublishedInputs.projections_agree_with_bridge
+#print axioms OIT.AnselmPublishedInputs.unbridged_core
+#print axioms OIT.AnselmPublishedInputs.unbridged_not_bridge
+#print axioms OIT.AnselmPublishedInputs.strict_projection_gap
