@@ -25,7 +25,9 @@ jobs:
           curl --fail --location --retry 3 https://www.cs.unm.edu/~mccune/mace4/download/LADR-2009-11A.tar.gz -o "$RUNNER_TEMP/ladr.tar.gz"
           tar -xzf "$RUNNER_TEMP/ladr.tar.gz" -C "$RUNNER_TEMP/ladr" --strip-components=1
           cd "$RUNNER_TEMP/ladr"
-          make all CC='gcc -fcommon -std=gnu89'
+          # LADR's legacy Makefiles place -lm before the object files.
+          # Retain libm at link time on modern GNU toolchains.
+          make all CC='gcc -fcommon -std=gnu89 -Wl,--no-as-needed'
           test -x bin/prover9
           test -x bin/mace4
           echo "$RUNNER_TEMP/ladr/bin" >> "$GITHUB_PATH"
