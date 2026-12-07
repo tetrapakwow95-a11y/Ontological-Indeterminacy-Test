@@ -132,8 +132,14 @@ def f25 : Formula := (.neg (.all 0 (.all 1 (.imp (.conj (.atom 5 [(.v 0)]) (.ato
 def f26 : Formula := (.ex 0 (.conj (.conj (.atom 5 [(.v 0)]) (.atom 9 [(.v 0), (.c 0)])) (.atom 7 [(.c 3), (.v 0)])))
 def f27 : Formula := .neg f26
 
+-- Common-target archive 16073897583, SHA256
+-- df8d6a96b954671c40731226362099ca68aeffa35bf204060e03da8f86f15cfa.
+def f28 : Formula := .ex 0 (.conj (.conj (.conj (.atom 5 [.v 0]) (.atom 7 [.c 0,.v 0])) (.atom 7 [.c 3,.v 0])) (.all 1 (.imp (.conj (.atom 5 [.v 1]) (.atom 7 [.c 0,.v 1])) (.eq (.v 1) (.v 0)))))
+def f29 : Formula := .neg f28
+def f30 : Formula := .neg f20
+
 def formulaBank : List Formula :=
-  [f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13,f14,f15,f16,f17,f18,f19,f20,f21,f22,f23,f24,f25,f26,f27]
+  [f0,f1,f2,f3,f4,f5,f6,f7,f8,f9,f10,f11,f12,f13,f14,f15,f16,f17,f18,f19,f20,f21,f22,f23,f24,f25,f26,f27,f28,f29,f30]
 
 def lookupFormula (i : Nat) : Formula :=
   formulaBank[i]?.getD (.neg (.eq (.v 0) (.v 0)))
@@ -211,5 +217,46 @@ theorem all_models_satisfy (w : Witness) (hw : w ∈ witnesses)
 #print axioms OIT.Mace4Replay.formula_count
 #print axioms OIT.Mace4Replay.replay_all
 #print axioms OIT.Mace4Replay.all_models_satisfy
+
+
+def commonWitnesses : List Witness := [
+  { name := "source-lattice/B_common_full_positive.out", consts := [0,0,0,0,0,0], tables := [0,0,0,0,0,1,1,1,0,1], formulas := [10,11,12,13,14,15,16,17,28] },
+  { name := "source-lattice/B_common_omit_defMax_negative.out", consts := [1,0,0,0,0,0], tables := [0,0,0,0,0,3,2,6,4,2], formulas := [10,11,12,14,15,16,17,29] },
+  { name := "source-lattice/B_common_omit_desc2_negative.out", consts := [0,0,0,1,0,0], tables := [0,0,0,0,0,3,1,6,0,1], formulas := [10,12,13,14,15,16,17,29] },
+  { name := "source-lattice/B_common_omit_lemma2_negative.out", consts := [0,0,0,0,0,0], tables := [0,0,0,0,0,3,1,3,0,1], formulas := [10,11,12,13,14,16,17,29] },
+  { name := "source-lattice/B_common_omit_nameG_negative.out", consts := [0,0,0,1,0,0], tables := [0,0,0,0,0,1,0,1,0,0], formulas := [10,11,12,13,14,15,16,29] },
+  { name := "source-lattice/B_common_omit_p2_negative.out", consts := [0,0,0,1,0,0], tables := [0,0,0,0,0,1,1,1,0,1], formulas := [10,11,12,13,14,15,17,29] },
+  { name := "source-lattice/B_common_omit_sortIsThe_negative.out", consts := [0,0,0,1,0,0], tables := [0,0,0,0,0,2,0,2,0,1], formulas := [10,11,13,14,15,16,17,29] },
+  { name := "source-lattice/B_common_unnamed_sorted_live.out", consts := [0,0,0,0,0,0], tables := [0,0,0,0,0,1,1,1,0,1], formulas := [10,11,12,13,14,15,16,20,28] },
+  { name := "source-lattice/B_common_unnamed_unsorted_negative.out", consts := [0,0,0,1,0,0], tables := [0,0,0,0,0,1,0,1,0,0], formulas := [10,11,12,13,14,15,16,30,29] },
+  { name := "source-lattice/C_common_full_positive.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,1,1,1,16,1], formulas := [13,20,14,21,22,23,24,28] },
+  { name := "source-lattice/C_common_omit_bridge_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,3,1,3,240,5], formulas := [13,20,14,21,22,23,29] },
+  { name := "source-lattice/C_common_omit_defMax_negative.out", consts := [1,0,0,0,1,0], tables := [0,0,0,0,0,3,2,6,148,2], formulas := [20,14,21,22,23,24,29] },
+  { name := "source-lattice/C_common_omit_lemma2_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,3,1,3,144,0], formulas := [13,20,14,21,23,24,29] },
+  { name := "source-lattice/C_common_omit_p1_negative.out", consts := [0,0,0,0,0,0], tables := [0,0,0,0,0,0,1,0,0,0], formulas := [13,20,21,22,23,24,29] },
+  { name := "source-lattice/C_common_omit_p2_negative.out", consts := [0,0,0,1,1,0], tables := [0,0,0,0,0,1,1,1,16,1], formulas := [13,20,14,22,23,24,29] },
+  { name := "source-lattice/C_common_omit_sortNG_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,1,0,1,16,0], formulas := [13,14,21,22,23,24,29] },
+  { name := "source-lattice/C_common_omit_uniqueEx_negative.out", consts := [0,0,0,0,1,0], tables := [0,0,0,0,0,1,1,1,16,0], formulas := [13,20,14,21,22,24,29] }
+]
+
+theorem common_count : commonWitnesses.length = 17 := by decide
+theorem common_formula_count :
+    (commonWitnesses.map fun w => w.formulas.length).sum = 132 := by decide
+theorem common_replay : commonWitnesses.all Witness.check = true := by decide
+
+theorem common_models_satisfy (w : Witness) (hw : w ∈ commonWitnesses)
+    (i : Nat) (hi : i ∈ w.formulas) :
+    Holds w.model (fun _ => false) (lookupFormula i) := by
+  have hall : ∀ w ∈ commonWitnesses, w.check = true := by
+    simpa only [List.all_eq_true] using common_replay
+  have hrow : ∀ i ∈ w.formulas,
+      eval w.model (fun _ => false) (lookupFormula i) = true := by
+    simpa only [Witness.check, List.all_eq_true] using hall w hw
+  exact (eval_correct w.model (fun _ => false) (lookupFormula i)).mp (hrow i hi)
+
+#print axioms OIT.Mace4Replay.common_count
+#print axioms OIT.Mace4Replay.common_formula_count
+#print axioms OIT.Mace4Replay.common_replay
+#print axioms OIT.Mace4Replay.common_models_satisfy
 
 end OIT.Mace4Replay
