@@ -18,13 +18,13 @@ jobs:
           curl --proto '=https' --tlsv1.2 -sSf https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain none
           echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
           "$HOME/.elan/bin/elan" toolchain install "$(cat lean-toolchain)"
-      - name: Check both independent modules
+      - name: Check all independent modules
         shell: bash
         run: |
           set -euo pipefail
           lean --version
           mkdir -p audit-logs
-          for spec in OIT_Rushby_Zalta_Audit:20 OIT_Rushby_Zalta_PhaseII:16; do
+          for spec in OIT_Rushby_Zalta_Audit:20 OIT_Rushby_Zalta_PhaseII:16 OIT_Rushby_Zalta_PhaseIII:16; do
             file="${spec%:*}"
             expected="${spec#*:}"
             log="audit-logs/$file.log"
