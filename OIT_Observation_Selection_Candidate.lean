@@ -2389,3 +2389,277 @@ end OIT.RelationalFOLBridge
 #print axioms OIT.RelationalFOLBridge.Example.doubleton_not_unique
 #print axioms OIT.RelationalFOLBridge.Example.empty_indeterminate
 #eval Lean.versionString
+
+/-!
+Phase VIII: text-anchored, explicitly partial reconstructions.
+
+Aquinas, Summa theologiae I, q. 11, a. 3, respondeo, second argument
+(from unlimited perfection), English Dominican translation:
+https://www.newadvent.org/summa/1011.htm
+Compare the Latin/English text:
+https://aquinas101.thomisticinstitute.org/summa/first-part/q-11-the-unity-of-god
+Textual commitments: divine perfection is unrestricted; distinct gods
+would differ; a relevant difference is either a perfection or privation.
+Reconstruction: a fixed vocabulary of perfection tokens, universal
+possession by candidates, and separation by those tokens.
+The separation condition is not claimed to be absent from the text:
+it is an explicit reconstruction of a premise of the argument.
+It is stronger than bare numerical distinctness. The result tests
+the reduced base after that premise is withheld, not the full article.
+The simplicity and world-order arguments are separate and not refuted.
+
+Hegel, Encyclopedia Logic, section 156 and its Addition,
+William Wallace translation, pp. 280-282:
+https://www.gutenberg.org/files/55108/old/55108-h/55108-h.htm
+The example contrasts one-way causation, reciprocal causation of
+national customs and constitution, and their mediation in the concept.
+Hegel explicitly regards reciprocity alone as explanatorily incomplete.
+Reconstruction: two designated aspects, a causal relation, and a
+distinct relation of conceptual grounding. A candidate common concept
+is represented by an additional node. This reifies the concept for
+the audit; it is not an attribution of a literal third entity to Hegel.
+Both links from that candidate are independently tested.
+Neither truth of Hegel's philosophy nor exhaustive textual fidelity
+is asserted; the formal models isolate the inferential commitments.
+-/
+namespace OIT.TextAnchoredCases
+
+open OIT.UnifiedFramework
+open OIT.BaselineSensitivity (Support Restricted)
+
+namespace Perfection
+
+-- G marks candidates; P records possession of a perfection token.
+structure World where
+  G : Bool → Prop
+  P : Bool → Bool → Prop
+
+def Full (m : World) : Prop :=
+  (∃ x, m.G x) ∧ ∀ x p, m.G x → m.P p x
+
+def Separation (m : World) : Prop :=
+  ∀ x y, m.G x → m.G y → x ≠ y →
+    ∃ p, ¬ (m.P p x ↔ m.P p y)
+
+def Unique (m : World) : Prop :=
+  ∀ x y, m.G x → m.G y → x = y
+
+theorem full_separation_unique (m : World) (hf : Full m)
+    (hs : Separation m) : Unique m := by
+  classical
+  intro x y hx hy
+  by_contra hn
+  obtain ⟨p, hp⟩ := hs x y hx hy hn
+  exact hp ⟨fun _ => hf.2 y p hy, fun _ => hf.2 x p hx⟩
+
+theorem unique_separation (m : World) (hu : Unique m) : Separation m := by
+  intro x y hx hy hn
+  exact False.elim (hn (hu x y hx hy))
+
+theorem separation_exact (m : World) (hf : Full m) :
+    Separation m ↔ Unique m :=
+  ⟨full_separation_unique m hf, unique_separation m⟩
+
+def one : World where
+  G := fun x => x = false
+  P := fun _ _ => True
+
+def two : World where
+  G := fun _ => True
+  P := fun _ _ => True
+
+theorem one_full : Full one :=
+  ⟨⟨false, rfl⟩, fun _ _ _ => True.intro⟩
+
+theorem two_full : Full two :=
+  ⟨⟨false, True.intro⟩, fun _ _ _ => True.intro⟩
+
+theorem one_unique : Unique one := by
+  intro x y hx hy
+  exact hx.trans hy.symm
+
+theorem two_not_unique : ¬ Unique two := by
+  intro h
+  exact (by decide : (false : Bool) ≠ true) (h false true True.intro True.intro)
+
+def base : Baseline Unit Unit World where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ => Full
+  live := fun _ _ => ⟨one, one_full⟩
+
+theorem cell_exact (m : World) : Cell base () m ↔ Full m := by
+  constructor
+  · rintro ⟨_, _, _, hm⟩
+    exact hm
+  · intro hm
+    exact ⟨(), True.intro, fun _ _ => Iff.rfl, hm⟩
+
+theorem reduced_open : Open base () Unique :=
+  ⟨True.intro, ⟨one, (cell_exact one).mpr one_full, one_unique⟩,
+    ⟨two, (cell_exact two).mpr two_full, two_not_unique⟩⟩
+
+def bridge (_ : Unit) (m : World) : Prop := Separation m
+
+theorem separation_support : Support base () bridge {()} Unique := by
+  refine ⟨True.intro, ⟨one, (cell_exact one).mpr one_full, ?_⟩, ?_⟩
+  · intro _ _
+    exact unique_separation one one_unique
+  · intro m h
+    exact full_separation_unique m ((cell_exact m).mp h.1) (h.2 () (by decide))
+
+theorem empty_not_support : ¬ Support base () bridge ∅ Unique := by
+  intro h
+  have hr : Restricted base () bridge ∅ two := by
+    refine ⟨(cell_exact two).mpr two_full, ?_⟩
+    intro i hi
+    simp at hi
+  exact two_not_unique (h.2.2 two hr)
+
+end Perfection
+
+namespace Reciprocity
+
+structure World where
+  cause : Fin 3 → Fin 3 → Prop
+  ground : Fin 3 → Fin 3 → Prop
+  concept : Fin 3 → Prop
+
+-- 0 and 1 denote the two aspects; 2 is a candidate common concept.
+def Reciprocal (m : World) : Prop :=
+  m.cause 0 1 ∧ m.cause 1 0
+
+def Mediated (m : World) : Prop :=
+  ∃ z, z ≠ 0 ∧ z ≠ 1 ∧ m.concept z ∧ m.ground z 0 ∧ m.ground z 1
+
+-- The declared candidate is available, but neither grounding link
+-- is assumed by the reduced base.
+def Base (m : World) : Prop := Reciprocal m ∧ m.concept 2
+
+def bridge (i : Bool) (m : World) : Prop :=
+  if i then m.ground 2 0 else m.ground 2 1
+
+def example (left right : Bool) : World where
+  cause := fun x y => (x = 0 ∧ y = 1) ∨ (x = 1 ∧ y = 0)
+  ground := fun x y => x = 2 ∧ ((y = 0 ∧ left = true) ∨ (y = 1 ∧ right = true))
+  concept := fun z => z = 2
+
+theorem example_base (left right : Bool) : Base (example left right) :=
+  ⟨⟨Or.inl ⟨rfl, rfl⟩, Or.inr ⟨rfl, rfl⟩⟩, rfl⟩
+
+theorem mediated_iff_links (m : World) (hm : Base m) :
+    Mediated m ↔ m.ground 2 0 ∧ m.ground 2 1 := by
+  constructor
+  · rintro ⟨z, hz0, hz1, _, h0, h1⟩
+    have hz : z = 2 := by
+      fin_cases z <;> simp_all
+    subst z
+    exact ⟨h0, h1⟩
+  · rintro ⟨h0, h1⟩
+    exact ⟨2, by decide, by decide, hm.2, h0, h1⟩
+
+theorem example_mediated (left right : Bool) :
+    Mediated (example left right) ↔ left = true ∧ right = true := by
+  rw [mediated_iff_links _ (example_base left right)]
+  simp [example]
+
+theorem both_mediated : Mediated (example true true) :=
+  (example_mediated true true).mpr ⟨rfl, rfl⟩
+
+theorem left_not_mediated : ¬ Mediated (example true false) := by
+  intro h
+  exact (by decide : (false : Bool) ≠ true) ((example_mediated true false).mp h).2
+
+theorem right_not_mediated : ¬ Mediated (example false true) := by
+  intro h
+  exact (by decide : (false : Bool) ≠ true) ((example_mediated false true).mp h).1
+
+def base : Baseline Unit Unit World where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ => Base
+  live := fun _ _ => ⟨example true true, example_base true true⟩
+
+theorem cell_exact (m : World) : Cell base () m ↔ Base m := by
+  constructor
+  · rintro ⟨_, _, _, hm⟩
+    exact hm
+  · intro hm
+    exact ⟨(), True.intro, fun _ _ => Iff.rfl, hm⟩
+
+theorem reciprocal_open : Open base () Mediated :=
+  ⟨True.intro,
+    ⟨example true true, (cell_exact _).mpr (example_base true true), both_mediated⟩,
+    ⟨example true false, (cell_exact _).mpr (example_base true false), left_not_mediated⟩⟩
+
+theorem joint_support : Support base () bridge {true, false} Mediated := by
+  refine ⟨True.intro, ⟨example true true, (cell_exact _).mpr (example_base true true), ?_⟩, ?_⟩
+  · intro i _
+    cases i <;> simp [bridge, example]
+  · intro m h
+    apply (mediated_iff_links m ((cell_exact m).mp h.1)).mpr
+    exact ⟨by simpa [bridge] using h.2 true (by decide),
+      by simpa [bridge] using h.2 false (by decide)⟩
+
+theorem left_not_support : ¬ Support base () bridge {true} Mediated := by
+  intro h
+  have hr : Restricted base () bridge {true} (example true false) := by
+    refine ⟨(cell_exact _).mpr (example_base true false), ?_⟩
+    intro i hi
+    have he := Finset.mem_singleton.mp hi
+    subst i
+    simp [bridge, example]
+  exact left_not_mediated (h.2.2 _ hr)
+
+theorem right_not_support : ¬ Support base () bridge {false} Mediated := by
+  intro h
+  have hr : Restricted base () bridge {false} (example false true) := by
+    refine ⟨(cell_exact _).mpr (example_base false true), ?_⟩
+    intro i hi
+    have he := Finset.mem_singleton.mp hi
+    subst i
+    simp [bridge, example]
+  exact right_not_mediated (h.2.2 _ hr)
+
+end Reciprocity
+
+theorem textual_case_signature :
+    Open Perfection.base () Perfection.Unique ∧
+    Support Perfection.base () Perfection.bridge {()} Perfection.Unique ∧
+    ¬ Support Perfection.base () Perfection.bridge ∅ Perfection.Unique ∧
+    Open Reciprocity.base () Reciprocity.Mediated ∧
+    Support Reciprocity.base () Reciprocity.bridge {true, false} Reciprocity.Mediated ∧
+    ¬ Support Reciprocity.base () Reciprocity.bridge {true} Reciprocity.Mediated ∧
+    ¬ Support Reciprocity.base () Reciprocity.bridge {false} Reciprocity.Mediated :=
+  ⟨Perfection.reduced_open, Perfection.separation_support, Perfection.empty_not_support,
+    Reciprocity.reciprocal_open, Reciprocity.joint_support,
+    Reciprocity.left_not_support, Reciprocity.right_not_support⟩
+
+end OIT.TextAnchoredCases
+
+#print axioms OIT.TextAnchoredCases.Perfection.full_separation_unique
+#print axioms OIT.TextAnchoredCases.Perfection.unique_separation
+#print axioms OIT.TextAnchoredCases.Perfection.separation_exact
+#print axioms OIT.TextAnchoredCases.Perfection.one_full
+#print axioms OIT.TextAnchoredCases.Perfection.two_full
+#print axioms OIT.TextAnchoredCases.Perfection.one_unique
+#print axioms OIT.TextAnchoredCases.Perfection.two_not_unique
+#print axioms OIT.TextAnchoredCases.Perfection.cell_exact
+#print axioms OIT.TextAnchoredCases.Perfection.reduced_open
+#print axioms OIT.TextAnchoredCases.Perfection.separation_support
+#print axioms OIT.TextAnchoredCases.Perfection.empty_not_support
+#print axioms OIT.TextAnchoredCases.Reciprocity.example_base
+#print axioms OIT.TextAnchoredCases.Reciprocity.mediated_iff_links
+#print axioms OIT.TextAnchoredCases.Reciprocity.example_mediated
+#print axioms OIT.TextAnchoredCases.Reciprocity.both_mediated
+#print axioms OIT.TextAnchoredCases.Reciprocity.left_not_mediated
+#print axioms OIT.TextAnchoredCases.Reciprocity.right_not_mediated
+#print axioms OIT.TextAnchoredCases.Reciprocity.cell_exact
+#print axioms OIT.TextAnchoredCases.Reciprocity.reciprocal_open
+#print axioms OIT.TextAnchoredCases.Reciprocity.joint_support
+#print axioms OIT.TextAnchoredCases.Reciprocity.left_not_support
+#print axioms OIT.TextAnchoredCases.Reciprocity.right_not_support
+#print axioms OIT.TextAnchoredCases.textual_case_signature
+#eval Lean.versionString
