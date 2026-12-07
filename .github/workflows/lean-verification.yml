@@ -6,6 +6,8 @@ on:
     paths:
       - '**.lean'
       - 'lean-toolchain'
+      - 'OIT_Anselm_FOL_Export.json'
+      - 'OIT_Anselm_Prover9_Comparison.py'
       - '.github/workflows/lean-verification.yml'
   workflow_dispatch:
 
@@ -74,6 +76,10 @@ jobs:
             tail -n 25 "$log"
           done
           exit "$status"
+      - name: Cross-check Lean FOL export against external input manifest
+        run: |
+          set -euo pipefail
+          python3 OIT_Anselm_Prover9_Comparison.py --check-lean-export verification-logs/OIT_Anselm_Description_Scope_Audit.lean.log | tee verification-logs/anselm-export-check.txt
       - name: Save complete verification logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -102,6 +108,9 @@ jobs:
             "OIT_Third_Cycle_V_Comparative_Analysis.md",
             "OIT_Third_Cycle_VI_Bibliographic_Audit.md",
             "OIT_Reference_Benchmark.js", "OIT_External_RoughSets.R",
+            "OIT_Anselm_FOL_Export.json", "OIT_Anselm_Prover9_Comparison.py",
+            "OIT_Anselm_External_Report_2026-12-07.json", "OIT_Fourth_Cycle_IV_Anselm_Comparative_Analysis.md",
+            ".github/workflows/anselm-prover9.yml",
             "lean-toolchain", "README.md", "VERIFICATION.md",
             ".github/workflows/lean-verification.yml",
             ".github/workflows/reference-benchmark.yml",
