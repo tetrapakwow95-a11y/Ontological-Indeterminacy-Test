@@ -3409,7 +3409,7 @@ abbrev M (D : Type) := RelModel Symbol arity D
 def god {n : Nat} (x : Fin n) : F n := .rel .god (fun _ => x)
 def perf {n : Nat} (p : Fin n) : F n := .rel .perfection (fun _ => p)
 def has {n : Nat} (p x : Fin n) : F n :=
-  .rel .has (fun i => Fin.cases p (fun _ => x) i)
+  .rel .has (fun i => if i.val = 0 then p else x)
 
 def impF {n : Nat} (p q : F n) : F n := .neg (.conj p (.neg q))
 def iffF {n : Nat} (p q : F n) : F n := .conj (impF p q) (impF q p)
@@ -3432,7 +3432,7 @@ abbrev Dom (m : M D) := {d : D // m.domain d}
 def G (m : M D) (x : Dom m) : Prop := m.interp .god (fun _ => x)
 def K (m : M D) (p : Dom m) : Prop := m.interp .perfection (fun _ => p)
 def H (m : M D) (p x : Dom m) : Prop :=
-  m.interp .has (fun i => Fin.cases p (fun _ => x) i)
+  m.interp .has (fun i => if i.val = 0 then p else x)
 
 theorem realize_god (m : M D) {n : Nat} (x : Fin n) (v : Fin n → Dom m) :
     realize m (god x) v ↔ G m (v x) := Iff.rfl
@@ -3442,12 +3442,12 @@ theorem realize_perf (m : M D) {n : Nat} (p : Fin n) (v : Fin n → Dom m) :
 
 theorem realize_has (m : M D) {n : Nat} (p x : Fin n) (v : Fin n → Dom m) :
     realize m (has p x) v ↔ H m (v p) (v x) := by
-  have he : (fun i : Fin 2 => v (Fin.cases p (fun _ => x) i)) =
-      (fun i : Fin 2 => Fin.cases (v p) (fun _ => v x) i) := by
+  have he : (fun i : Fin 2 => v (if i.val = 0 then p else x)) =
+      (fun i : Fin 2 => if i.val = 0 then v p else v x) := by
     funext i
-    fin_cases i <;> rfl
-  change m.interp .has (fun i => v (Fin.cases p (fun _ => x) i)) ↔
-    m.interp .has (fun i => Fin.cases (v p) (fun _ => v x) i)
+    by_cases hi : i.val = 0 <;> simp [hi]
+  change m.interp .has (fun i => v (if i.val = 0 then p else x)) ↔
+    m.interp .has (fun i => if i.val = 0 then v p else v x)
   rw [he]
 
 theorem realize_imp (m : M D) {n : Nat} (p q : F n) (v : Fin n → Dom m) :
