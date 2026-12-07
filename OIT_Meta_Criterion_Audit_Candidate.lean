@@ -175,7 +175,7 @@ theorem primitive_endpoint_model :
     (∃ x, FiniteD x) ∧ Terminal FiniteJ false ∧
     ¬ FiniteD false ∧ ¬ ClosedDemand FiniteJ FiniteD :=
   ⟨finite_wf, finite_open, finite_nonempty, finite_terminal,
-    by decide, finite_not_closed⟩
+    (by change (false : Bool) ≠ true; decide), finite_not_closed⟩
 
 -- Mutual justification: irreflexivity alone does not exclude cycles.
 def CycleJ (y x : Bool) : Prop := y ≠ x
@@ -184,14 +184,15 @@ def AllD {A : Type} (_ : A) : Prop := True
 theorem cycle_closed : ClosedDemand CycleJ AllD := by
   intro x _
   cases x
-  · exact ⟨true, True.intro, by decide⟩
-  · exact ⟨false, True.intro, by decide⟩
+  · exact ⟨true, True.intro, (by change (true : Bool) ≠ false; decide)⟩
+  · exact ⟨false, True.intro, (by change (false : Bool) ≠ true; decide)⟩
 
 theorem cycle_irreflexive : IrreflexiveJ CycleJ := fun _ h => h rfl
 
 theorem cycle_not_asymmetric : ¬ AsymmetricJ CycleJ := by
   intro h
-  exact h false true (by decide) (by decide)
+  exact h false true (by change (false : Bool) ≠ true; decide)
+    (by change (true : Bool) ≠ false; decide)
 
 theorem cyclic_model :
     ClosedDemand CycleJ AllD ∧ IrreflexiveJ CycleJ ∧
