@@ -828,3 +828,196 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.objRealize_fresh
 #print axioms OIT.AnselmPublishedInputs.objRealize_description_irrelevant
 #print axioms OIT.AnselmPublishedInputs.b_c_all_object_consequences
+
+
+/-! Source-premise ablation on an aligned target.
+The two deletion operations below are syntactic deletions of assumptions
+from the manually transcribed source B and C, NOT claims about which
+premises are independently justified by the historical author.
+Exact existential projections forget the description predicate and,
+where present, the extra name. The identity bridge is retained in C.
+-/
+namespace OIT.AnselmPublishedInputs
+
+def BNoName (m : Signature D) : Prop :=
+  BDesc1 m ∧ BDesc2 m ∧ BSort m ∧ DefMax m ∧
+    P1 m ∧ BLemma2 m ∧ BP2 m
+
+def BNoP2 (m : Signature D) (g : D) : Prop :=
+  BDesc1 m ∧ BDesc2 m ∧ BSort m ∧ DefMax m ∧
+    P1 m ∧ BLemma2 m ∧ BName m g
+
+def CNoP2 (m : Signature D) : Prop :=
+  CBackground m ∧ P1 m ∧ CLemma2 m
+
+def StructuralCore (m : Signature D) : Prop :=
+  DefMax m ∧ SortNG m ∧ Denotes m
+
+theorem b_no_name_denotes (m : Signature D) (h : BNoName m) :
+    Denotes m := h.2.2.2.2.2.1 h.2.2.2.2.1
+
+theorem b_no_name_sort_entails (m : Signature D)
+    (h : BNoName m) (hs : SortNG m) : CommonGoal m := by
+  obtain ⟨x, hx, hu⟩ := b_no_name_denotes m h
+  obtain ⟨g, ho, hi⟩ := h.1 m.noneGreater hs
+    ⟨x, hx.1, hx.2, fun y hy hm => hu y ⟨hy, hm⟩⟩
+  have hm : Max m g :=
+    ⟨ho, h.2.1 m.noneGreater hs ⟨g, ho, hi⟩ g ho hi⟩
+  have he : BGoal m g := named_b_entails m g h.2.1 h.2.2.1
+    h.2.2.2.1 h.2.2.2.2.2.2 hi
+  exact ⟨g, ⟨hm, fun y hy => (hu y hy).trans (hu g hm).symm⟩, he⟩
+
+theorem b_no_name_projection_exact (m : Signature D) :
+    (∃ d : D → D → Prop, BNoName (WithDescription m d)) ↔
+    (DefMax m ∧ Denotes m ∧ (SortNG m → CommonGoal m)) := by
+  constructor
+  · rintro ⟨d, h⟩
+    exact ⟨h.2.2.2.1, b_no_name_denotes (WithDescription m d) h,
+      b_no_name_sort_entails (WithDescription m d) h⟩
+  · rintro ⟨hd, ⟨x, hx, hu⟩, hcond⟩
+    refine ⟨CanonicalDescription m, normalized_desc1 m,
+      normalized_desc2 m, normalized_sort m, hd,
+      ⟨x, hx⟩, (fun _ => ⟨x, hx, hu⟩), ?_⟩
+    intro y _ hy
+    have hs : SortNG m := hy.1.2.1
+    obtain ⟨z, hz, he⟩ := hcond hs
+    have hm : Max m y := ⟨hy.1.1, hy.1.2.2.1⟩
+    have eq := hz.2 y hm
+    subst y
+    exact False.elim (hy.2 he)
+
+theorem b_no_p2_projection_exact (m : Signature D) :
+    (∃ d : D → D → Prop, ∃ g, BNoP2 (WithDescription m d) g) ↔
+    StructuralCore m := by
+  constructor
+  · rintro ⟨d, g, h⟩
+    have hs := h.2.2.1 g m.noneGreater h.2.2.2.2.2.2
+    exact ⟨h.2.2.2.1, hs.1, h.2.2.2.2.2.1 h.2.2.2.2.1⟩
+  · rintro ⟨hd, hs, x, hx, hu⟩
+    exact ⟨CanonicalDescription m, x, normalized_desc1 m,
+      normalized_desc2 m, normalized_sort m, hd, ⟨x, hx⟩,
+      (fun _ => ⟨x, hx, hu⟩),
+      ⟨hx.1, hs, hx.2, fun y ho he => hu y ⟨ho, he⟩⟩⟩
+
+theorem c_no_p2_projection_exact (m : Signature D) :
+    (∃ d : D → D → Prop, CNoP2 (WithDescription m d)) ↔
+    StructuralCore m ∧ Bridge m := by
+  constructor
+  · rintro ⟨d, h⟩
+    exact ⟨⟨h.1.1, h.1.2.1,
+      (c_lemma2_exact (WithDescription m d) h.1.2.2.2).mp
+        h.2.2 h.2.1⟩, h.1.2.2.2⟩
+  · rintro ⟨⟨hd, hs, x, hx⟩, hb⟩
+    exact ⟨CanonicalDescription m,
+      ⟨hd, hs, normalized_unique_ex m hb, hb⟩,
+      ⟨x, hx.1⟩, (c_lemma2_exact (Normalized m) hb).mpr
+        (fun _ => ⟨x, hx⟩)⟩
+
+theorem b_p2_exact_on_structure (m : Signature D) (g : D)
+    (h : BNoP2 m g) : BP2 m ↔ CommonGoal m := by
+  have ha : BAlignment m g :=
+    ⟨h.2.1, h.2.2.1, h.2.2.2.2.1, h.2.2.2.2.2.1,
+      h.2.2.2.2.2.2⟩
+  have hg := aligned_name_unique m g ha
+  constructor
+  · intro hp
+    exact (b_goal_aligned m g ha).mp
+      (named_b_entails m g h.2.1 h.2.2.1 h.2.2.2.1 hp ha.2.2.2.2)
+  · rintro ⟨x, hx, he⟩ y ho hy
+    have hs := h.2.2.1 y m.noneGreater hy.1
+    have hm : Max m y :=
+      ⟨ho, h.2.1 m.noneGreater hs.1 ⟨y, ho, hy.1⟩ y ho hy.1⟩
+    have eq : y = x := hx.2 y hm
+    subst y
+    exact False.elim (hy.2 he)
+
+theorem c_p2_exact_on_structure (m : Signature D) (h : CNoP2 m) :
+    CP2 m ↔ CommonGoal m := by
+  have hd : Denotes m :=
+    (c_lemma2_exact m h.1.2.2.2).mp h.2.2 h.2.1
+  exact ⟨fun hp => (c_goal_exact m h.1).mp ((c_p2_exact m h.1).mp hp hd),
+    fun hq => (c_p2_exact m h.1).mpr (fun _ => (c_goal_exact m h.1).mpr hq)⟩
+
+-- Two concrete models with identical object/greater/conceivable/maximal
+-- data but opposite real-existence polarity. Use distinct relation codes
+-- for maximal and existence; no assumption of code distinctness globally.
+def PolarityModel (p sorted : Bool) : Signature (Fin 3) where
+  obj := fun x => x = 0
+  rel1 := fun _ => sorted = true
+  ex1 := fun r x => x = 0 ∧ (r ≠ 2 ∨ p = true)
+  ex2 := fun r x y => r = 1 ∧ x = y
+  isThe := fun _ _ => False
+  noneGreater := 0
+  conceivable := 0
+  greaterThan := 0
+  existence := 2
+  identity := 1
+
+theorem polarity_defmax (p s : Bool) : DefMax (PolarityModel p s) := by
+  intro x hx
+  have hx' : x = 0 := hx
+  subst x
+  simp [PolarityModel, GW]
+
+theorem polarity_denotes (p s : Bool) : Denotes (PolarityModel p s) := by
+  refine ⟨0, ⟨rfl, ?_⟩, fun y hy => hy.1⟩
+  simp [PolarityModel]
+
+theorem polarity_sort_exact (p s : Bool) :
+    SortNG (PolarityModel p s) ↔ s = true := Iff.rfl
+
+theorem polarity_goal_exact (p s : Bool) :
+    CommonGoal (PolarityModel p s) ↔ p = true := by
+  constructor
+  · rintro ⟨x, hx, he⟩
+    simpa [PolarityModel] using he.2
+  · intro hp
+    obtain ⟨x, hx⟩ := polarity_denotes p s
+    exact ⟨x, hx, hx.1.1, Or.inr hp⟩
+
+theorem polarity_bridge (p s : Bool) : Bridge (PolarityModel p s) := by
+  intro x y _
+  simp [PolarityModel]
+
+theorem b_c_no_p2_both_polarities :
+    (∃ m : Signature (Fin 3), StructuralCore m ∧ Bridge m ∧ CommonGoal m) ∧
+    (∃ m : Signature (Fin 3), StructuralCore m ∧ Bridge m ∧ ¬ CommonGoal m) := by
+  refine ⟨⟨PolarityModel true true,
+    ⟨polarity_defmax true true, rfl, polarity_denotes true true⟩,
+    polarity_bridge true true, (polarity_goal_exact true true).mpr rfl⟩,
+    ⟨PolarityModel false true,
+    ⟨polarity_defmax false true, rfl, polarity_denotes false true⟩,
+    polarity_bridge false true, ?_⟩⟩
+  intro h
+  exact Bool.noConfusion ((polarity_goal_exact false true).mp h)
+
+theorem b_no_name_negative_without_sort :
+    ∃ m : Signature (Fin 3),
+      (∃ d : Fin 3 → Fin 3 → Prop, BNoName (WithDescription m d)) ∧
+      Denotes m ∧ ¬ SortNG m ∧ ¬ CommonGoal m := by
+  let m := PolarityModel false false
+  have hs : ¬ SortNG m := by
+    intro h
+    exact Bool.noConfusion ((polarity_sort_exact false false).mp h)
+  refine ⟨m, (b_no_name_projection_exact m).mpr
+    ⟨polarity_defmax false false, polarity_denotes false false,
+      fun h => False.elim (hs h)⟩, polarity_denotes false false, hs, ?_⟩
+  intro h
+  exact Bool.noConfusion ((polarity_goal_exact false false).mp h)
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.b_no_name_denotes
+#print axioms OIT.AnselmPublishedInputs.b_no_name_sort_entails
+#print axioms OIT.AnselmPublishedInputs.b_no_name_projection_exact
+#print axioms OIT.AnselmPublishedInputs.b_no_p2_projection_exact
+#print axioms OIT.AnselmPublishedInputs.c_no_p2_projection_exact
+#print axioms OIT.AnselmPublishedInputs.b_p2_exact_on_structure
+#print axioms OIT.AnselmPublishedInputs.c_p2_exact_on_structure
+#print axioms OIT.AnselmPublishedInputs.polarity_defmax
+#print axioms OIT.AnselmPublishedInputs.polarity_denotes
+#print axioms OIT.AnselmPublishedInputs.polarity_sort_exact
+#print axioms OIT.AnselmPublishedInputs.polarity_goal_exact
+#print axioms OIT.AnselmPublishedInputs.polarity_bridge
+#print axioms OIT.AnselmPublishedInputs.b_c_no_p2_both_polarities
+#print axioms OIT.AnselmPublishedInputs.b_no_name_negative_without_sort
