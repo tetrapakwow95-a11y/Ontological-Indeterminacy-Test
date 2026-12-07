@@ -256,7 +256,7 @@ Use a two-element world with G(x) marking divine candidates and P(p,x) recording
 
 The verified models one and two have, respectively, one and two candidates and universal possession. They satisfy Full and disagree on Unique. The separation singleton is live and sufficient, whereas the empty bridge package is not. The finite token domain is a deliberately limited proxy, not an exhaustive account of divine perfection. Separation reconstructs part of the argument actually expressed in the source; its equivalence to the target on the reduced base is not a proof of epistemic circularity. The countermodel does not satisfy the full separation premise and therefore does not refute the full historical argument.
 
-### 6.1.1. Relational first-order reconstruction and unbounded witnesses (third cycle I–III)
+### 6.1.1. Relational first-order reconstruction and infinite-domain witnesses (third cycle I–III)
 
 Use unary predicates G(x) (divine candidate) and K(p) (perfection token), and a binary relation H(p,x) (possession). All quantifiers range over the object domain. The following formulas are expressed in the checked relational FOL syntax, with equality and classical connectives:
 
@@ -268,7 +268,7 @@ Use unary predicates G(x) (divine candidate) and K(p) (perfection token), and a 
     U := forall x,y ((G(x) and G(y)) implies x=y)
     P := exists x,y (G(x) and G(y) and x != y)
 
-The weak theory contains E, F and K+. The full reconstructed theory adds S, and the alternative theory adds P to the weak theory. In every model of F, S is equivalent to U; P is equivalent to not U without F. The full theory entails U on every declared ambient type, not just the finite witness domain. The alternative theory entails not U. Existence of at least one candidate is stipulated; thus U together with E gives exactly one candidate. These statements do not independently warrant S or P.
+The weak theory contains E, F and K+. The full reconstructed theory adds S, and the alternative theory adds P to the weak theory. In every model of F, S is equivalent to U; P is equivalent to not U without F. The full theory entails U on every declared ambient type, not just the finite witness domain. The alternative theory entails not U by the explicit plural commitment P; this is a control for symmetry, not an independent derivation from the weak theory. Existence of at least one candidate is stipulated; thus U together with E gives exactly one candidate. These statements do not independently warrant S or P.
 
 Both the finite four-element carrier and the natural-number carrier admit explicit models of the weak theory with one or two candidates, nonempty perfection tokens and universal possession. For the natural-number models the subtype domain contains an injective copy of Nat (indeed every natural number). Therefore openness of the weak theory is not an artifact of a particular four-element bound. The finite and infinite models differ in cardinality but do not represent every possible theological interpretation. The model roles are stipulated, and perfection-token reification remains an interpretive choice.
 
@@ -288,7 +288,7 @@ The formal proxy designates aspects 0 and 1 and a candidate conceptual ground 2 
 | To 0 only | satisfied | false |
 | To 1 only | satisfied | false |
 
-The checked reciprocal_open theorem supplies opposing witnesses. Joint support of both links is live; either singleton fails by a concrete countermodel. The model holding both links also witnesses feasibility of each singleton. These are explicit diagnostic reconstructions of the difference between reciprocity and mediation, not a claim that Hegel identifies his concept with a literal third object or that his account is invalid. Indeed the source already distinguishes reciprocity from fuller comprehension. The two-link condition is a stipulated formal explicitation of the target.
+The checked reciprocal_open theorem supplies opposing witnesses. Joint support of both links is live; either singleton fails by a concrete countermodel. The model holding both links also witnesses feasibility of each singleton. These are explicit diagnostic reconstructions of the difference between reciprocity and mediation, not a claim that Hegel identifies his concept with a literal third object or that his account is invalid. Indeed the source already distinguishes reciprocity from fuller comprehension. The two-link condition is a stipulated formal explicitation of the target. The baseline-to-target implication is not asserted by Hegel in the form of the chosen first-order signature; a stronger reconstruction of his notion of the concept may require a different language and different models.
 
 For independent philosophical evaluation the reviewer should assess the translation from concept to a grounding relation, the appropriateness of the finite proxy, and whether alternatives that avoid reifying the concept better respect the text. The case is a sourced illustration, not a complete historical interpretation.
 
@@ -444,7 +444,7 @@ The first three groups are in OIT_Observation_Selection_Candidate.lean; the four
 
 ### 9.1. Third review cycle verification
 
-The subsequent [Lean snapshot](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/tree/ee040b90b64ec1819735bc764b6a9b480b220c19) passed [CI #59](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47827523877). This adds the relational FOL Aquinas reconstruction, finite opposing models, infinite opposing models and symmetric licensing results in OIT_Observation_Selection_Candidate.lean. The workflow verifies compilation and rejects reported sorryAx. This manuscript does not assert an independently reproduced build or a new count of distinct theorems. The separately executed external R workflow passed on [commit 5aef0b4](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/commit/5aef0b4dc621c2e1eecf8b16898b72704c3e3c13). The benchmark and Lean verification are distinct kinds of evidence.
+The subsequent [Lean snapshot](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/tree/ee040b90b64ec1819735bc764b6a9b480b220c19) passed [CI #59](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47827523877). This adds the relational FOL Aquinas reconstruction, finite opposing models, infinite opposing models and symmetric licensing results in OIT_Observation_Selection_Candidate.lean. The retrieved CI job output records 34 successful standalone compilations and 25 axiom checks for the final AquinasFOLExpanded module; the latter dependencies are subsets of propext, Classical.choice and Quot.sound, or none. The workflow verifies compilation and rejects reported sorryAx. This manuscript does not assert an independently reproduced build or a new count of distinct theorems. The separately executed external R workflow passed on [commit 5aef0b4](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/commit/5aef0b4dc621c2e1eecf8b16898b72704c3e3c13). The benchmark and Lean verification are distinct kinds of evidence.
 
 ## 10. Conclusion and open work
 
@@ -475,14 +475,14 @@ Before journal submission, the project still needs independent human reproductio
 15. Yao, Y. (2010). Three-way decisions with probabilistic rough sets. Information Sciences 180(3), 341–353. https://www.sciencedirect.com/science/article/abs/pii/S0020025509004253
 16. Aquinas, Thomas. Summa theologiae I, q. 11, a. 3, respondeo, second argument. English Dominican translation. https://www.newadvent.org/summa/1011.htm
 17. Hegel, G. W. F. The Logic of Hegel, §156 and Addition. Trans. William Wallace. https://www.gutenberg.org/files/55108/55108-h/55108-h.htm
-18. Fuenmayor, D., and Benzmüller, C. Computer-assisted Reconstruction and Assessment of E. J. Lowe's Modal Ontological Argument. Archive of Formal Proofs. https://isa-afp.org/entries/Lowe_Ontological_Argument.html ; see also the authors' computational-hermeneutics case study at https://orbilu.uni.lu/handle/10993/37444
+18. Fuenmayor, D., and Benzmüller, C. (2017). Computer-assisted Reconstruction and Assessment of E. J. Lowe's Modal Ontological Argument. Archive of Formal Proofs. https://isa-afp.org/entries/Lowe_Ontological_Argument.html ; see also the authors' computational-hermeneutics case study at https://orbilu.uni.lu/handle/10993/37444
 
 Bibliographic records for the new rough-set references and the two added primary passages were checked; older references are inherited from v1.0 and have not all been revalidated in this revision.
 
 19. Brun, G. (2014). Reconstructing Arguments: Formalization and Reflective Equilibrium. History of Philosophy & Logical Analysis 17(1), 94–129. https://doi.org/10.30965/26664275-01701006
 20. Brun, G. (2023). Logical Forms: Validity and Variety of Formalizations. Logic and Logical Philosophy 32(3), 341–361. https://doi.org/10.12775/LLP.2023.016
 21. Riza, L. S., Janusz, A., Bergmeir, C., Cornelis, C., Herrera, F., Ślęzak, D., and Benítez, J. M. (2014). Implementing algorithms of rough set theory and fuzzy rough set theory in the R package “RoughSets”. Information Sciences 287, 68–89. https://doi.org/10.1016/j.ins.2014.07.029
-22. Janusz, A., and Riza, L. S. (2024). RoughSets: Data Analysis Using Rough Set and Fuzzy Rough Set Theories. R package version 1.3-8. CRAN. https://cran.r-project.org/web/packages/RoughSets/ ; manual https://cran.r-project.org/web/packages/RoughSets/refman/RoughSets.html
+22. Janusz, A., and Riza, L. S. (2024). RoughSets: Data Analysis Using Rough Set and Fuzzy Rough Set Theories. R package version 1.3-8. CRAN. https://doi.org/10.32614/CRAN.package.RoughSets ; https://cran.r-project.org/web/packages/RoughSets/ ; manual https://cran.r-project.org/web/packages/RoughSets/refman/RoughSets.html
 23. Brun, G. (2012). Adequate Formalization and De Morgan’s Argument. Grazer Philosophische Studien 85, 325–335. https://doi.org/10.1163/9789401208338_017
 
 The targeted bibliographic audit linked above records checked metadata and interpretive limitations; inherited references have not been comprehensively revalidated.
