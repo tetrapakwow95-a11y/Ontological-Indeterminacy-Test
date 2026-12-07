@@ -1,50 +1,33 @@
 # Ontological Indeterminacy Test (OIT)
 
-A Lean 4 formalization of relative ontological indeterminacy, semantic consequence, and metaphysical bridge principles.
+**v6.0 — stable public working paper, 7 December 2026.** AI-assisted research artifact; not peer reviewed. This is a conditional audit methodology, not a new logic or a claim to have settled a metaphysical controversy.
 
-**Research snapshot: 6 December 2026.** Prepared with AI assistance; not peer reviewed.
+## Start here
 
-## Overview
+- [Working paper v6.0](OIT_Comparative_Methodology_Manuscript_v6.md)
+- [Independent review guide](OIT_v6_Independent_Review_Handoff.md)
+- [Frozen verified code](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/tree/79cbc256ffb8770614b938a62c6b0be035474815)
+- [Successful Lean CI](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47856386306)
+- [External source comparison](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47853369321)
+- [Source and verification bundle](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47856386306/artifacts/16076767858) (predates the v6 manuscript)
 
-For a consistent background theory Γ and a closed target sentence φ, OIT distinguishes:
+## Results and scope
 
-- Confirmation: Γ ⊨ φ.
-- Refutation: Γ ⊨ ¬φ.
-- Relative indeterminacy: both Γ ∪ {φ} and Γ ∪ {¬φ} are satisfiable.
+The principal case compares two published computational representations of Anselm's ontological argument. It examines exact premise supports, restricted common-language consequence equivalence, auxiliary-symbol dependence and the second premise of the 2022 revision.
 
-The method is symmetric: neither a claim nor its negation is privileged. It identifies the additional commitments required to exclude countermodels. The warrant for the premises and the adequacy of the philosophical translation must be assessed separately.
+- 37 standalone Lean sources compiled successfully; no reported sorryAx dependencies.
+- 50 transcribed model records and 324 formula evaluations checked in Lean; not counts of distinct models or formulas.
+- 384 source-premise subsets classified per task for the original and aligned targets, by monotonicity and proof/model certificates.
+- Explicit local row and bit obligations for finite incidence-table transfer.
 
-## Contents and scope
+Lean 4.37.0-rc2; Mathlib revision 0c200c9b54fe785fbaeea52be8f47c60245788bc. The frozen commit and the later manuscript are distinct. The earlier 6 December research snapshot, PDFs and cumulative audit files remain available in repository history.
 
-- `OIT_Final_Cohoe_Companion_Candidate.lean`: cumulative, unchanged Lean source (19,205 lines; 1,544 `#print axioms` directives). Includes the V14 core, 18 individual metaphysical audits, 29 unified phases and six companions: Kakol, ThirdWay, VerticalThirdWay, NecessityCause, EssenceParticipation and Cohoe.
-- `OIT_Consolidated_Research_Manuscript.pdf`: consolidated research manuscript covering Phase XXIX, before the six later companions.
-- `OIT_Final_Research_Dossier_for_Claude.pdf`: supplementary Phase XXIX technical dossier for independent review, also predating the six companions.
-- `lean-toolchain`: reported Lean version.
-- `VERIFICATION.md`: evidence status and reproduction instructions.
-- `SHA256SUMS`: checksums for the source and the two PDFs.
+## Independent criticism invited
 
-The research covers first-order relational dependence with identity, countermodels, infinite regress, grounding and materialism, selected Thomistic arguments, sufficient reason, individuation, and computational limits. The broader semantic audits use Lean's metatheory; they should not all be described as object-language first-order proofs. Undecidability results concern the specified encoded problems, while a separate restricted flat theory admits a verified decision procedure.
+We welcome concrete counterexamples, reproduction reports, critiques of the source translations and comparisons against existing axiom pinpointing and computational-hermeneutic workflows. The project has not established methodological priority, practical superiority, historical fidelity to the full original description logic, or epistemic circularity of Anselm's argument. End-to-end certified external parsing and Prover9 proof replay are outside the current certificate. Internal AI reviews do not constitute peer review.
 
-## Reported verification
+Please start with the working paper and the review guide. No further theorem expansion is planned solely to increase theorem counts.
 
-The cumulative user-supplied Lean transcript reports Lean 4.37.0-rc2, no compilation errors or `sorryAx` dependencies, and linter/deprecation warnings. Reported axiom dependencies are restricted to `propext`, `Classical.choice`, `Quot.sound`, or none. The 1,544 count is a count of axiom-check directives, not a claim of 1,544 novel theorems. The raw transcript is not bundled, the exact Mathlib commit is not known, and the build has not been independently reproduced for this package.
+## Attribution and licensing
 
-## Update: General individuation audit (6 December 2026)
-
-- [Revised Thomistic uniqueness research note](OIT_Thomistic_Uniqueness_Revision_2.md) — supersedes the restricted-bridge analysis for current discussion.
-- [Standalone GeneralIndividuationAudit Lean module](OIT_General_Individuation_Separation_Audit.lean) — 47 axiom checks.
-- [Cumulative integration fragment](OIT_General_Individuation_Integration.md) — three additional checks.
-
-The supplied cumulative Lean 4.37.0-rc2 output reports all 50 new checks without errors or `sorryAx` dependencies; the reported cumulative count is now 1,594 check directives across the earlier run and new audit. Independent rebuild and exact Mathlib revision remain unverified. The earlier cumulative source and archival PDFs are unchanged.
-
-## Limitations and review
-
-A countermodel establishes non-entailment relative to the chosen formal premises; it does not establish that the target is false in reality. Formal verification does not establish the truth of the premises, philosophical fidelity, or scholarly novelty. Independent verification, counterexamples, and criticism are welcome.
-
-## Reproduction
-
-See [VERIFICATION.md](VERIFICATION.md) for the required environment and instructions.
-
-## Licensing
-
-No explicit reuse license has been selected for this snapshot. Author attribution and licensing should be supplied by the repository owner before publication or reuse.
+Substantial generative AI assistance was used. No explicit reuse license has been selected; public access does not itself grant reuse rights. Author attribution, bibliographic verification and reuse licensing remain to be confirmed by the repository owner before external venue submission.
