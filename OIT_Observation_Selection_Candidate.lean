@@ -2960,10 +2960,13 @@ theorem live_uniform_feasibility (f : K → Baseline C I W) (c : C)
 
 theorem empty_uniform_regression (f : Empty → Baseline C I W) (c : C)
     (q : W → Prop) (s : Finset I) :
-    UniformPositive f c q s ∧ ¬ LiveUniform f c q s :=
-  ⟨fun k => nomatch k, fun h => by
+    UniformPositive f c q s ∧ ¬ LiveUniform f c q s := by
+  constructor
+  · intro k
+    exact Empty.elim k
+  · intro h
     obtain ⟨k⟩ := h.1
-    exact nomatch k⟩
+    exact Empty.elim k
 
 theorem empty_admission_regression (e : I → C → Prop) (v : I → Prop)
     (g : C → W → Prop) (q : W → Prop) :
