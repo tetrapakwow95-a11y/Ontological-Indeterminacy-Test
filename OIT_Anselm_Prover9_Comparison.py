@@ -26,7 +26,7 @@ PREMISES = {k: FORMULAS[k] for k in ("connected", "p1", "weak", "strong", "old",
 def check_lean_export(log_path):
     emitted = {}
     for line in pathlib.Path(log_path).read_text().splitlines():
-        match = re.search(r"OIT_FOL_EXPORT ([a-zA-Z]+) (.+)$", line)
+        match = re.search(r"OIT_FOL_EXPORT ([a-zA-Z][a-zA-Z0-9_]*) (.+)$", line)
         if match:
             key, formula = match.groups()
             if key in emitted:
