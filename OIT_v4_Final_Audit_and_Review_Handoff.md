@@ -1,0 +1,37 @@
+# OIT v4.0 — third-cycle final audit and external review handoff
+7 December 2026. Project self-audit, not independent peer review.
+
+## Evidence frozen for review
+- Manuscript: [v4.0](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/7816af95f6ee51c3ef53ba307ee1fc468c39d568/OIT_Comparative_Methodology_Manuscript_v4.md).
+- Lean: [cumulative comparative core](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/ee040b90b64ec1819735bc764b6a9b480b220c19/OIT_Observation_Selection_Candidate.lean); [cross-space fidelity](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/ee040b90b64ec1819735bc764b6a9b480b220c19/OIT_Reconstruction_Fidelity_Audit_Candidate.lean); [warrant families](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/ee040b90b64ec1819735bc764b6a9b480b220c19/OIT_Unfounded_Support_and_Warrant_Families_Candidate.lean); [partial warrant](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/ee040b90b64ec1819735bc764b6a9b480b220c19/OIT_Partial_Warrant_Identification_Candidate.lean).
+- [Lean CI #59](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47827523877), job 146657589213, completed successfully. Retrieved console output records 34 standalone successful compilations, no compilation error markers, no reported sorryAx, and all 25 AquinasFOLExpanded axiom checks, with dependencies restricted to propext, Classical.choice, Quot.sound or none for those 25. This is not an independently repeated build or exhaustive manual inspection of all archived logs.
+- [External workflow](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/47829186531), job 146663269576, completed successfully. [JavaScript](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/5aef0b4dc621c2e1eecf8b16898b72704c3e3c13/OIT_Reference_Benchmark.js), [R adapter](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/5aef0b4dc621c2e1eecf8b16898b72704c3e3c13/OIT_External_RoughSets.R), [workflow](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/5aef0b4dc621c2e1eecf8b16898b72704c3e3c13/.github/workflows/external-roughsets.yml), [JSON output](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/f814ec82fb982c76a6c6cceacd43b06c3c1101a3/OIT_External_RoughSets_Report_2026-12-07.json), [analysis](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/d7a6ac29923b9ff3f908fd22eb9ce627ee592a8b/OIT_Third_Cycle_V_Comparative_Analysis.md).
+- [Bibliographic audit](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/blob/fec86f3a5343bba3fda9490709c40ddfa2e17563/OIT_Third_Cycle_VI_Bibliographic_Audit.md). Reference 18 follows the author order of the original AFP entry (Fuenmayor, Benzmüller), which differs from the institutional listing; reference 22 includes the CRAN DOI. Selected records rechecked: https://isa-afp.org/entries/Lowe_Ontological_Argument.html ; https://cran.rstudio.org/web/packages/RoughSets/index.html ; https://philpapers.org/rec/BRULFV ; https://philpapers.org/rec/BRUAFA ; https://philpapers.org/rec/BRURAF ; https://doi.org/10.1016/j.ins.2014.07.029 . Primary passages checked against https://www.newadvent.org/summa/1011.htm and https://www.gutenberg.org/files/55108/55108-h/55108-h.htm . This does not constitute a complete literature review.
+
+## Claim audit
+| Claim | Status |
+|---|---|
+| Exact local rough-set representation and converse | Lean-checked; established mathematics, not priority |
+| Observation selection as hitting sets and minimal bridge certificates | Lean-checked conditional specifications; no new combinatorial algorithm |
+| Aquinas FOL separation iff uniqueness relative to fullness | Lean-checked; source-inspired encoding, not independent justification or historical refutation |
+| Opposing models for weak theory on four-element and infinite Nat domains | Lean-checked; not a proof of openness for every historical reconstruction or every domain cardinality |
+| Positive/negative local licensing in expanded Aquinas example | Lean-checked on the declared finite carrier; rival premise P is equivalent to not U, explicitly a synthetic symmetry control |
+| External comparator | 10/10 configurations, 32/32 local verdicts, 62/62 row comparisons, 0 discrepancies; 4 positive, 2 negative, 26 open local verdicts |
+| Statistical or practical superiority | Not established |
+| Historical fidelity, independent warrant, scholarly originality | Not established |
+| Common substantive argument benchmark with another computational-hermeneutics workflow | Still open |
+| Independent human review and independent reproduction | Still open |
+
+The manuscript's selected named declarations and the expanded module were checked against the cumulative source; the external table was cross-checked against the actual CI JSON. This is a targeted consistency audit, not line-by-line independent proof checking. The manuscript was corrected to distinguish infinite-domain witnesses from arbitrary finite cardinalities and to state the actual CI scope. The source and benchmark were not modified by this documentation audit.
+
+## Suggested review instructions (send together with files)
+Act as a skeptical reviewer in formal logic, computational metaphysics and philosophical methodology. Compare v4 with the prior objections, not merely the project's stated intentions. Distinguish formal correctness, semantic reconstruction, epistemic warrant, literature priority and practical usefulness. Inspect the attached Lean declarations and executed benchmark output; if an attachment or link is inaccessible, state precisely which one and do not pretend to have verified it.
+
+1. Check the mathematical statements and their Lean correspondence; identify any quantifier, vacuity, model-class, target-polarity, or circularity problems. Separate the FOL object language from the Lean metatheory.
+2. Evaluate whether Aquinas ST I q.11 a.3 and Hegel §156 are adequately reconstructed, particularly the reification of perfections, individuation, and mediation. State the strongest charitable alternative reconstruction.
+3. Audit the external RoughSets benchmark: does it establish the claimed agreement on identical data? Identify limitations of the synthetic control, finite tables, and repeated comparisons. Do not infer practical superiority.
+4. Compare OIT against rough sets, discernibility, axiom pinpointing, ordinary consequence, and computational hermeneutics. Identify what is merely repackaged and what, if anything, constitutes a defensible methodological contribution.
+5. Return a verdict (Reject / Major revision / Minor revision / Working paper only / Submission-ready), with exact blocking objections, severity, supporting evidence and proposed tests. Distinguish repaired objections from those still open. Do not require novelty merely in the theorem count, or treat Lean verification as philosophical truth. State whether your assessment relied on direct inspection or only manuscript descriptions.
+
+## Handoff
+The third cycle's eight internal development phases are complete, with the external review request prepared. Actual new external review has not been obtained. The project is a working paper/review candidate and should not be presented as accepted or peer reviewed. The repository owner must confirm authorship, AI-use disclosures and licensing before publication.
