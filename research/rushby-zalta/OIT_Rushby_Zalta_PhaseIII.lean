@@ -109,7 +109,8 @@ theorem excluded_source_witness {X : Type u} {I : Type v}
   refine ⟨hx.1, ?_⟩
   intro i hi
   by_cases hd : d i
-  · by_contra hs
+  · apply Classical.byContradiction
+    intro hs
     exact he ⟨i, hi, hd, hs⟩
   · exact hx.2 i ⟨hi, hd⟩
 
