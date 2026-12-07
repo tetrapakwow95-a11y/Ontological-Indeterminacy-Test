@@ -2663,3 +2663,116 @@ end OIT.TextAnchoredCases
 #print axioms OIT.TextAnchoredCases.Reciprocity.right_not_support
 #print axioms OIT.TextAnchoredCases.textual_case_signature
 #eval Lean.versionString
+
+/-!
+Final audit supplement: executable finite optimization with a supplied
+decidable predicate. No classical decision oracle is installed here.
+The algorithm enumerates every subset, then retains all feasible subsets
+of least cardinality. It is exponential in the pool size (and compares
+feasible candidates pairwise); no efficiency or unrestricted FOL
+decidability claim is made.
+-/
+namespace OIT.FiniteObservationAlgorithm
+open OIT.ObservationOptimization
+
+variable {I : Type}
+
+def feasible (P : Finset I → Prop) [DecidablePred P] (pool : Finset I) :
+    Finset (Finset I) :=
+  pool.powerset.filter P
+
+def extract (P : Finset I → Prop) [DecidablePred P] (pool : Finset I) :
+    Finset (Finset I) :=
+  (feasible P pool).filter (fun s => ∀ t ∈ feasible P pool, s.card ≤ t.card)
+
+theorem mem_feasible (P : Finset I → Prop) [DecidablePred P]
+    (pool s : Finset I) :
+    s ∈ feasible P pool ↔ s ⊆ pool ∧ P s := by
+  simp [feasible]
+
+theorem extract_exact (P : Finset I → Prop) [DecidablePred P]
+    (pool s : Finset I) :
+    s ∈ extract P pool ↔ Optimal P pool s := by
+  constructor
+  · intro h
+    obtain ⟨hs, hm⟩ := Finset.mem_filter.mp h
+    obtain ⟨hsub, hp⟩ := (mem_feasible P pool s).mp hs
+    exact ⟨hsub, hp, fun t ht hpt => hm t ((mem_feasible P pool t).mpr ⟨ht, hpt⟩)⟩
+  · rintro ⟨hs, hp, hm⟩
+    apply Finset.mem_filter.mpr
+    refine ⟨(mem_feasible P pool s).mpr ⟨hs, hp⟩, ?_⟩
+    intro t ht
+    obtain ⟨hsub, hpt⟩ := (mem_feasible P pool t).mp ht
+    exact hm t hsub hpt
+
+theorem extract_nonempty_exact (P : Finset I → Prop) [DecidablePred P]
+    (pool : Finset I) :
+    (extract P pool).Nonempty ↔ ∃ s : Finset I, s ⊆ pool ∧ P s := by
+  constructor
+  · rintro ⟨s, hs⟩
+    have h := (extract_exact P pool s).mp hs
+    exact ⟨s, h.1, h.2.1⟩
+  · intro h
+    obtain ⟨s, hs⟩ := optimal_exists P pool h
+    exact ⟨s, (extract_exact P pool s).mpr hs⟩
+
+-- Finite explicit Boolean incidence data. Each row represents a
+-- certified bad criterion, or a (baseline, bad criterion) pair.
+-- Completeness of the supplied rows is an external input.
+def Covers {R : Type} (rows : Finset R) (hit : R → I → Bool)
+    (s : Finset I) : Prop :=
+  ∀ r ∈ rows, ∃ i ∈ s, hit r i = true
+
+instance coversDecidable {R : Type} (rows : Finset R) (hit : R → I → Bool) :
+    DecidablePred (Covers rows hit) :=
+  fun s => inferInstanceAs (Decidable (∀ r ∈ rows, ∃ i ∈ s, hit r i = true))
+
+def solve {R : Type} (rows : Finset R) (hit : R → I → Bool) (pool : Finset I) :
+    Finset (Finset I) :=
+  extract (Covers rows hit) pool
+
+theorem solve_exact {R : Type} (rows : Finset R) (hit : R → I → Bool)
+    (pool s : Finset I) :
+    s ∈ solve rows hit pool ↔ Optimal (Covers rows hit) pool s :=
+  extract_exact _ _ _
+
+-- The connection to semantic licensing is conditional on an exact,
+-- independently justified finite encoding of all relevant obstructions.
+theorem certified_transfer {C W R : Type}
+    (b : OIT.UnifiedFramework.Baseline C I W) (c : C) (q : W → Prop)
+    (rows : Finset R) (hit : R → I → Bool) (pool s : Finset I)
+    (h : ∀ t : Finset I, t ⊆ pool →
+      (Covers rows hit t ↔ OIT.UnifiedFramework.Positive
+        (OIT.ObservationSelection.withObs b t) c q)) :
+    s ∈ solve rows hit pool ↔ Optimal
+      (fun t => OIT.UnifiedFramework.Positive
+        (OIT.ObservationSelection.withObs b t) c q) pool s := by
+  rw [solve_exact]
+  constructor
+  · rintro ⟨hs, hp, hm⟩
+    exact ⟨hs, (h s hs).mp hp, fun t ht hpt => hm t ht ((h t ht).mpr hpt)⟩
+  · rintro ⟨hs, hp, hm⟩
+    exact ⟨hs, (h s hs).mpr hp, fun t ht hpt => hm t ht ((h t ht).mp hpt)⟩
+
+namespace Example
+def rows : Finset Bool := {false, true}
+def pool : Finset (Fin 3) := Finset.univ
+def hit (r : Bool) (i : Fin 3) : Bool :=
+  decide (i = 0 ∨ i = (if r then 2 else 1))
+
+-- Observation 0 covers both rows, while 1 and 2 cover one each.
+#eval (solve rows hit pool).card
+theorem unique_optimum :
+    solve rows hit pool = ({({0} : Finset (Fin 3))} : Finset (Finset (Fin 3))) := by
+  decide
+
+end Example
+end OIT.FiniteObservationAlgorithm
+
+#print axioms OIT.FiniteObservationAlgorithm.mem_feasible
+#print axioms OIT.FiniteObservationAlgorithm.extract_exact
+#print axioms OIT.FiniteObservationAlgorithm.extract_nonempty_exact
+#print axioms OIT.FiniteObservationAlgorithm.solve_exact
+#print axioms OIT.FiniteObservationAlgorithm.certified_transfer
+#print axioms OIT.FiniteObservationAlgorithm.Example.unique_optimum
+#eval Lean.versionString
