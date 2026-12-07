@@ -19,6 +19,8 @@ function runBenchmark() {
         {id:"right",mask:2,accept:w=>(w&2)!==0},
         {id:"both",mask:3,accept:w=>w===3}],observations:2}
   ];
+  // Optional external-comparator control: all three local verdicts.
+  if(process.argv.includes('--external')) cases.push({name:'Symmetric three-criterion control',worlds:[0,1],target:w=>w===1,criteria:[{id:'weak',mask:0,accept:w=>true},{id:'positive',mask:1,accept:w=>w===1},{id:'negative',mask:2,accept:w=>w===0}],observations:2});
   const classify = (hasPositive,hasNegative) =>
     hasPositive ? (hasNegative?"open":"positive") : (hasNegative?"negative":"dead");
   function summarize(verdicts) {
@@ -76,7 +78,8 @@ function runBenchmark() {
       equal(summarize(o).robustPositive,s.robustPositive,"robust positive mismatch");
       equal(summarize(o).robustNegative,s.robustNegative,"robust negative mismatch");
       if(active===(1<<input.observations)-1)equal(o,d,"fine partition mismatch");
-      results.push({case:input.name,activeMask:active,direct:d,oit:o,rough:r,
+      const rows=input.criteria.flatMap(c=>input.worlds.filter(w=>c.accept(w)).map(w=>({criterion:c.id,world:w,mask:c.mask,truth:input.target(w)})));
+      results.push({case:input.name,activeMask:active,observations:input.observations,rows,direct:d,oit:o,rough:r,
         directSummary:s,oitSummary:summarize(o)});
     }
   }
