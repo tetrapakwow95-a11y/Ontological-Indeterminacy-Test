@@ -71,10 +71,12 @@ theorem support_failure_exact {X : Type u} {I : Type v}
   classical
   constructor
   · intro hn
-    by_contra he
+    apply Classical.byContradiction
+    intro he
     apply hn
     intro x hx
-    by_contra hq
+    apply Classical.byContradiction
+    intro hq
     exact he ⟨x, hx, hq⟩
   · rintro ⟨x, hx, hn⟩ hs
     exact hn (hs x hx)
@@ -100,7 +102,8 @@ theorem excluded_source_witness {X : Type u} {I : Type v}
     (x : X) (hx : Basis b src (Clean l d) x) (hn : ¬ q x) :
     ∃ i, l i ∧ d i ∧ ¬ src i x := by
   classical
-  by_contra he
+  apply Classical.byContradiction
+  intro he
   apply hn
   apply hf x
   refine ⟨hx.1, ?_⟩
@@ -119,15 +122,18 @@ theorem support_hitting_exact {X : Type u} {I : Type v}
   classical
   constructor
   · intro hs x hb hn
-    by_contra he
+    apply Classical.byContradiction
+    intro he
     apply hn
     apply hs x
     refine ⟨hb, ?_⟩
     intro i hi
-    by_contra hsi
+    apply Classical.byContradiction
+    intro hsi
     exact he ⟨i, hi, hsi⟩
   · intro h x hx
-    by_contra hn
+    apply Classical.byContradiction
+    intro hn
     obtain ⟨i, hi, hsi⟩ := h x hx.1 hn
     exact hsi (hx.2 i hi)
 
@@ -175,7 +181,7 @@ theorem toy_clean_support_exact (s : Bool) :
     · intro _
       rfl
     · intro _ x hx
-      exact hx.2 () ⟨True.intro, by decide⟩
+      exact hx.2 () ⟨True.intro, by intro h; cases h⟩
 
 theorem toy_clean_split :
     Supported toyBase toySource (Clean allLicensed (toyDependent true)) toyTarget ∧
