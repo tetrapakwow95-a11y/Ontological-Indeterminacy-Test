@@ -1,0 +1,258 @@
+import Mathlib
+
+/-! Fifth cycle I: literal semantic transcription of the actual archived
+B and corrected C PROVER9 input files, not of the entire 1991 or 2022
+description logic. One ambient domain with Object and Relation1 guards,
+relation constants are elements, and equality is system equality.
+Source input SHA256 (successful v5 external CI):
+B 73d334c3f95b4f2a7eafdf2559652a375ff12200a05324a9eb59c3e0d0b2bd6d
+C 3e28ef2d66ab1706746a1735f78e7ae08c761c32fbda3969d08080a396a53570
+See https://mally.stanford.edu/cm/ontological-argument/
+No distinctness of constants or disjointness of sorts is assumed unless
+stated separately. The literal C file has Lemma 2, not connectedness.
+Manual transcription, not a certified parser.
+-/
+namespace OIT.AnselmPublishedInputs
+
+structure Signature (D : Type) where
+  obj : D → Prop
+  rel1 : D → Prop
+  ex1 : D → D → Prop
+  ex2 : D → D → D → Prop
+  isThe : D → D → Prop
+  noneGreater : D
+  conceivable : D
+  greaterThan : D
+  existence : D
+  identity : D
+
+variable {D : Type}
+
+def Max (m : Signature D) (x : D) : Prop :=
+  m.obj x ∧ m.ex1 m.noneGreater x
+
+def GW (m : Signature D) (x : D) : Prop :=
+  ∃ y, m.obj y ∧ m.ex2 m.greaterThan y x ∧ m.ex1 m.conceivable y
+
+def DefMax (m : Signature D) : Prop :=
+  ∀ x, m.obj x →
+    (m.ex1 m.noneGreater x ↔ m.ex1 m.conceivable x ∧ ¬ GW m x)
+
+def SortNG (m : Signature D) : Prop := m.rel1 m.noneGreater
+
+def P1 (m : Signature D) : Prop := ∃ x, Max m x
+
+def UniqueMax (m : Signature D) (x : D) : Prop :=
+  Max m x ∧ ∀ y, Max m y → y = x
+
+def Denotes (m : Signature D) : Prop := ∃ x, UniqueMax m x
+
+def CGoal (m : Signature D) : Prop :=
+  ∃ x, m.obj x ∧ m.isThe x m.noneGreater ∧ m.ex1 m.existence x
+
+def CP2 (m : Signature D) : Prop :=
+  ¬ CGoal m → ∀ x, (m.obj x ∧ m.isThe x m.noneGreater) → GW m x
+
+def CLemma2 (m : Signature D) : Prop :=
+  P1 m → ∃ x, m.obj x ∧ m.ex1 m.noneGreater x ∧
+    ∀ y, m.obj y → m.ex1 m.noneGreater y → m.ex2 m.identity y x
+
+def UniqueEx (m : Signature D) : Prop :=
+  ∀ x F, (m.obj x ∧ m.rel1 F) →
+    (m.isThe x F ↔ m.ex1 F x ∧
+      ∀ z, (m.obj z ∧ m.ex1 F z) → m.ex2 m.identity x z)
+
+def Bridge (m : Signature D) : Prop :=
+  ∀ x y, (m.obj x ∧ m.obj y) →
+    (m.ex2 m.identity x y ↔ x = y)
+
+def CBackground (m : Signature D) : Prop :=
+  DefMax m ∧ SortNG m ∧ UniqueEx m ∧ Bridge m
+
+def CTheory (m : Signature D) : Prop :=
+  CBackground m ∧ P1 m ∧ CP2 m ∧ CLemma2 m
+
+-- Argument B: actual sorted guards in the archived input.
+def BDesc1 (m : Signature D) : Prop :=
+  ∀ F, m.rel1 F →
+    (∃ y, m.obj y ∧ m.ex1 F y ∧
+      ∀ z, m.obj z → m.ex1 F z → z = y) →
+    ∃ u, m.obj u ∧ m.isThe u F
+
+def BDesc2 (m : Signature D) : Prop :=
+  ∀ F, m.rel1 F → (∃ x, m.obj x ∧ m.isThe x F) →
+    ∀ y, m.obj y → m.isThe y F → m.ex1 F y
+
+def BSort (m : Signature D) : Prop :=
+  ∀ x F, m.isThe x F → m.rel1 F ∧ m.obj x
+
+def BLemma2 (m : Signature D) : Prop := P1 m → Denotes m
+
+def BP2 (m : Signature D) : Prop :=
+  ∀ x, m.obj x →
+    (m.isThe x m.noneGreater ∧ ¬ m.ex1 m.existence x) → GW m x
+
+def BName (m : Signature D) (g : D) : Prop := m.isThe g m.noneGreater
+def BGoal (m : Signature D) (g : D) : Prop := m.ex1 m.existence g
+
+def BTheory (m : Signature D) (g : D) : Prop :=
+  BDesc1 m ∧ BDesc2 m ∧ BSort m ∧ DefMax m ∧
+    P1 m ∧ BLemma2 m ∧ BP2 m ∧ BName m g
+
+-- A direct transcription of connectedness from the source webpage.
+-- It is NOT a separate assumption in the trimmed C input.
+def Connected (m : Signature D) : Prop :=
+  ∀ x y, (m.obj x ∧ m.obj y) →
+    m.ex2 m.greaterThan x y ∨ m.ex2 m.greaterThan y x ∨ x = y
+
+theorem max_no_gw (m : Signature D) (hd : DefMax m) (x : D)
+    (hx : Max m x) : ¬ GW m x :=
+  ((hd x hx.1).mp hx.2).2
+
+theorem isThe_exact (m : Signature D) (hs : SortNG m)
+    (hu : UniqueEx m) (hb : Bridge m) (x : D) :
+    (m.obj x ∧ m.isThe x m.noneGreater) ↔ UniqueMax m x := by
+  constructor
+  · rintro ⟨ho, hi⟩
+    obtain ⟨hm, hall⟩ := (hu x m.noneGreater ⟨ho, hs⟩).mp hi
+    refine ⟨⟨ho, hm⟩, ?_⟩
+    intro y hy
+    exact ((hb x y ⟨ho, hy.1⟩).mp (hall y hy)).symm
+  · rintro ⟨hx, hall⟩
+    refine ⟨hx.1, (hu x m.noneGreater ⟨hx.1, hs⟩).mpr ⟨hx.2, ?_⟩⟩
+    intro y hy
+    exact (hb x y ⟨hx.1, hy.1⟩).mpr (hall y hy).symm
+
+theorem c_goal_exact (m : Signature D) (h : CBackground m) :
+    CGoal m ↔ ∃ x, UniqueMax m x ∧ m.ex1 m.existence x := by
+  constructor
+  · rintro ⟨x, ho, hi, he⟩
+    exact ⟨x, (isThe_exact m h.2.1 h.2.2.1 h.2.2.2 x).mp ⟨ho, hi⟩, he⟩
+  · rintro ⟨x, hx, he⟩
+    obtain ⟨ho, hi⟩ := (isThe_exact m h.2.1 h.2.2.1 h.2.2.2 x).mpr hx
+    exact ⟨x, ho, hi, he⟩
+
+theorem c_lemma2_exact (m : Signature D) (hb : Bridge m) :
+    CLemma2 m ↔ BLemma2 m := by
+  constructor
+  · intro h hp
+    obtain ⟨x, ho, hm, hall⟩ := h hp
+    exact ⟨x, ⟨ho, hm⟩, fun y hy =>
+      (hb y x ⟨hy.1, ho⟩).mp (hall y hy.1 hy.2)⟩
+  · intro h hp
+    obtain ⟨x, hx, hall⟩ := h hp
+    exact ⟨x, hx.1, hx.2, fun y ho hm =>
+      (hb y x ⟨ho, hx.1⟩).mpr (hall y ⟨ho, hm⟩)⟩
+
+theorem c_p2_exact (m : Signature D) (h : CBackground m) :
+    CP2 m ↔ (Denotes m → CGoal m) := by
+  classical
+  constructor
+  · intro hw hd
+    by_contra hn
+    obtain ⟨x, hx⟩ := hd
+    have hi := (isThe_exact m h.2.1 h.2.2.1 h.2.2.2 x).mpr hx
+    exact max_no_gw m h.1 x hx.1 (hw hn x hi)
+  · intro hw hn x hi
+    exact False.elim (hn (hw ⟨x,
+      (isThe_exact m h.2.1 h.2.2.1 h.2.2.2 x).mp hi⟩))
+
+theorem literal_c_entails (m : Signature D) (h : CTheory m) : CGoal m :=
+  (c_p2_exact m h.1).mp h.2.2.1
+    ((c_lemma2_exact m h.1.2.2.2).mp h.2.2.2 h.2.1)
+
+theorem connected_implies_lemma2 (m : Signature D)
+    (hd : DefMax m) (hc : Connected m) : BLemma2 m := by
+  intro hp
+  obtain ⟨x, hx⟩ := hp
+  refine ⟨x, hx, ?_⟩
+  intro y hy
+  rcases hc x y ⟨hx.1, hy.1⟩ with hg | hg | he
+  · exact False.elim (max_no_gw m hd y hy
+      ⟨x, hx.1, hg, ((hd x hx.1).mp hx.2).1⟩)
+  · exact False.elim (max_no_gw m hd x hx
+      ⟨y, hy.1, hg, ((hd y hy.1).mp hy.2).1⟩)
+  · exact he.symm
+
+-- B's named proof does not need BDesc1, P1 or BLemma2.
+theorem named_b_entails (m : Signature D) (g : D)
+    (h2 : BDesc2 m) (hs : BSort m) (hd : DefMax m)
+    (hp : BP2 m) (hn : BName m g) : BGoal m g := by
+  classical
+  have hsort := hs g m.noneGreater hn
+  have hm := h2 m.noneGreater hsort.1 ⟨g, hsort.2, hn⟩ g hsort.2 hn
+  by_contra he
+  exact max_no_gw m hd g ⟨hsort.2, hm⟩ (hp g hsort.2 ⟨hn, he⟩)
+
+theorem literal_b_entails (m : Signature D) (g : D)
+    (h : BTheory m g) : BGoal m g :=
+  named_b_entails m g h.2.1 h.2.2.1 h.2.2.2.1
+    h.2.2.2.2.2.2.1 h.2.2.2.2.2.2.2
+
+-- A live literal C model violating connectedness, so substituting
+-- connectedness for Lemma 2 is a genuine strengthening of model classes.
+-- Constant co-denotation is intentional: the original file permits it.
+def disconnectedC : Signature Bool where
+  obj := fun _ => True
+  rel1 := fun _ => True
+  ex1 := fun _ x => x = false
+  ex2 := fun r x y => r = true ∧ x = y
+  isThe := fun x _ => x = false
+  noneGreater := false
+  conceivable := true
+  greaterThan := false
+  existence := false
+  identity := true
+
+theorem disconnected_c_background : CBackground disconnectedC := by
+  refine ⟨?_, trivial, ?_, ?_⟩
+  · intro x _
+    simp [DefMax, disconnectedC, GW]
+  · intro x F _
+    change x = false ↔ x = false ∧ ∀ z : Bool, (True ∧ z = false) → true = true ∧ x = z
+    constructor
+    · intro hx
+      refine ⟨hx, ?_⟩
+      intro z hz
+      exact ⟨rfl, hx.trans hz.2.symm⟩
+    · exact fun h => h.1
+  · intro x y _
+    simp [disconnectedC]
+
+theorem disconnected_c_goal : CGoal disconnectedC :=
+  ⟨false, trivial, rfl, rfl⟩
+
+theorem disconnected_c_theory : CTheory disconnectedC := by
+  refine ⟨disconnected_c_background, ⟨false, trivial, rfl⟩, ?_, ?_⟩
+  · intro hn
+    exact False.elim (hn disconnected_c_goal)
+  · intro _
+    refine ⟨false, trivial, rfl, ?_⟩
+    intro y _ hy
+    exact ⟨rfl, hy⟩
+
+theorem disconnected_c_not_connected : ¬ Connected disconnectedC := by
+  intro h
+  have hf := h false true ⟨trivial, trivial⟩
+  simpa [disconnectedC] using hf
+
+theorem literal_c_strictly_weaker_than_connected_replacement :
+    (∃ m : Signature Bool, CTheory m ∧ ¬ Connected m) :=
+  ⟨disconnectedC, disconnected_c_theory, disconnected_c_not_connected⟩
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.max_no_gw
+#print axioms OIT.AnselmPublishedInputs.isThe_exact
+#print axioms OIT.AnselmPublishedInputs.c_goal_exact
+#print axioms OIT.AnselmPublishedInputs.c_lemma2_exact
+#print axioms OIT.AnselmPublishedInputs.c_p2_exact
+#print axioms OIT.AnselmPublishedInputs.literal_c_entails
+#print axioms OIT.AnselmPublishedInputs.connected_implies_lemma2
+#print axioms OIT.AnselmPublishedInputs.named_b_entails
+#print axioms OIT.AnselmPublishedInputs.literal_b_entails
+#print axioms OIT.AnselmPublishedInputs.disconnected_c_background
+#print axioms OIT.AnselmPublishedInputs.disconnected_c_goal
+#print axioms OIT.AnselmPublishedInputs.disconnected_c_theory
+#print axioms OIT.AnselmPublishedInputs.disconnected_c_not_connected
+#print axioms OIT.AnselmPublishedInputs.literal_c_strictly_weaker_than_connected_replacement
