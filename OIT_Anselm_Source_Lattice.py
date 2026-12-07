@@ -109,6 +109,61 @@ def analyze(version,path):
                 counts={s:sum(r["verdict"]==s for r in rows) for s in ("entails","open","unknown")},
                 rows=rows)
 
+# Same target in BOTH actual source signatures (no Is_the or g).
+# Uses the source's existence relation constant e and system equality.
+COMMON_GOAL = ("exists x (Object(x) & Ex1(none_greater,x) & Ex1(e,x) & "
+               "(all y ((Object(y) & Ex1(none_greater,y)) -> y=x)))")
+COMMON_SUPPORT = {
+    "B": ["desc2","sortIsThe","defMax","lemma2","p2","nameG"],
+    "C": ["defMax","sortNG","p1","p2","lemma2","uniqueEx","bridge"]
+}
+
+def analyze_common(version,path):
+    formulas,original_goal,_ = read_source(version,path)
+    names=list(formulas)
+    support=COMMON_SUPPORT[version]
+    prefix=version+"_common_"
+    records={}
+    records["full_positive"]=run(prefix+"full_positive","mace4",list(formulas.values())+[COMMON_GOAL])
+    records["candidate_proof"]=run(prefix+"candidate_proof","prover9",[formulas[k] for k in support],COMMON_GOAL)
+    for k in names:
+        ps=[f for key,f in formulas.items() if key!=k]
+        if k in support:
+            records["omit_"+k]=run(prefix+"omit_"+k+"_negative","mace4",ps+["-("+COMMON_GOAL+")"])
+        else:
+            records["omit_"+k]=run(prefix+"omit_"+k+"_proof","prover9",ps,COMMON_GOAL)
+    # B's missing name also removes a route to sortNG. Restoring the
+    # explicit C sorting statement should restore entailment of Q.
+    if version=="B":
+        unnamed=[f for key,f in formulas.items() if key!="nameG"]
+        records["unnamed_sorted_proof"]=run(prefix+"unnamed_sorted_proof","prover9",
+            unnamed+["Relation1(none_greater)"],COMMON_GOAL)
+        records["unnamed_sorted_live"]=run(prefix+"unnamed_sorted_live","mace4",
+            unnamed+["Relation1(none_greater)",COMMON_GOAL])
+        records["unnamed_unsorted_negative"]=run(prefix+"unnamed_unsorted_negative","mace4",
+            unnamed+["-Relation1(none_greater)","-("+COMMON_GOAL+")"])
+    proof=records["candidate_proof"]["status"]=="proof"
+    live=records["full_positive"]["status"]=="model"
+    essential={k for k in support if records["omit_"+k]["status"]=="model"}
+    rows=[]
+    for mask in range(1<<len(names)):
+        chosen={k for i,k in enumerate(names) if mask & (1<<i)}
+        entails=proof and set(support)<=chosen
+        omitted=sorted(essential-chosen)
+        if entails and omitted:
+            raise RuntimeError("Inconsistent certificates")
+        rows.append(dict(mask=mask,selected=[k for k in names if k in chosen],
+            verdict="entails" if entails else ("open" if live and omitted else "unknown"),
+            positiveCertificate="full_positive" if live else None,
+            entailmentCertificate="candidate_proof" if entails else None,
+            negativeCertificate="omit_"+omitted[0] if omitted else None))
+    exact=all(r["verdict"]!="unknown" for r in rows)
+    minimal=[support] if exact and live and proof and essential==set(support) else None
+    return dict(sourceVersion=version,sourceSHA256=SPECS[version][0],originalGoal=original_goal,
+        commonGoal=COMMON_GOAL,formulas=formulas,checks=records,exactClassification=exact,
+        uniqueMinimalSupport=minimal,counts={k:sum(r["verdict"]==k for r in rows)
+        for k in ("entails","open","unknown")},rows=rows)
+
 def main():
     results=[analyze(v,p) for v,p in zip(("B","C"),sys.argv[1:])]
     report=dict(protocol="Fifth cycle: exact source-level lattice via monotonic certificates",
@@ -123,6 +178,24 @@ def main():
     (OUT/"source-lattice-report.json").write_text(json.dumps(report,indent=2)+"\n")
     print(json.dumps([dict(source=r["sourceVersion"],exact=r["exactClassification"],
                          counts=r["counts"],minimal=r["uniqueMinimalSupport"]) for r in results]),flush=True)
+    common=[analyze_common(v,p) for v,p in zip(("B","C"),sys.argv[1:])]
+    common_report=dict(protocol="Fifth cycle: identical object-language target Q on original B/C sources",
+        results=common,limitations=[
+            "Same target, not automatically same source grouping or epistemic warrant.",
+            "Context-aware pinpointing with proof/model certificates can reproduce these logical verdicts.",
+            "The external parser and model tables are not yet independently kernel-checked.",
+            "No timeout is a verdict, and no claim of novelty is inferred from minimal support counts."
+        ])
+    (OUT/"common-target-report.json").write_text(json.dumps(common_report,indent=2)+"\n")
+    print("COMMON_TARGET "+json.dumps([dict(source=r["sourceVersion"],exact=r["exactClassification"],
+        counts=r["counts"],minimal=r["uniqueMinimalSupport"]) for r in common]),flush=True)
+    if not all(r["exactClassification"] and r["uniqueMinimalSupport"] for r in common):
+        raise SystemExit("Incomplete common-target certificates")
+    b=common[0]["checks"]
+    for k,status in [("unnamed_sorted_proof","proof"),("unnamed_sorted_live","model"),
+                     ("unnamed_unsorted_negative","model")]:
+        if b[k]["status"]!=status:
+            raise SystemExit("Incomplete naming/sorting certificate: "+k)
     # CI success means exact lattice classification, not mere script completion.
     if not all(r["exactClassification"] and r["uniqueMinimalSupport"] for r in results):
         raise SystemExit("Incomplete certificates: inspect unknowns; do not claim exact support.")
