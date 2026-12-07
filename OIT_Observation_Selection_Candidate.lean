@@ -2540,12 +2540,12 @@ def Base (m : World) : Prop := Reciprocal m ∧ m.concept 2
 def bridge (i : Bool) (m : World) : Prop :=
   if i then m.ground 2 0 else m.ground 2 1
 
-def example (left right : Bool) : World where
+def sampleWorld (left right : Bool) : World where
   cause := fun x y => (x = 0 ∧ y = 1) ∨ (x = 1 ∧ y = 0)
   ground := fun x y => x = 2 ∧ ((y = 0 ∧ left = true) ∨ (y = 1 ∧ right = true))
   concept := fun z => z = 2
 
-theorem example_base (left right : Bool) : Base (example left right) :=
+theorem example_base (left right : Bool) : Base (sampleWorld left right) :=
   ⟨⟨Or.inl ⟨rfl, rfl⟩, Or.inr ⟨rfl, rfl⟩⟩, rfl⟩
 
 theorem mediated_iff_links (m : World) (hm : Base m) :
@@ -2560,18 +2560,18 @@ theorem mediated_iff_links (m : World) (hm : Base m) :
     exact ⟨2, by decide, by decide, hm.2, h0, h1⟩
 
 theorem example_mediated (left right : Bool) :
-    Mediated (example left right) ↔ left = true ∧ right = true := by
+    Mediated (sampleWorld left right) ↔ left = true ∧ right = true := by
   rw [mediated_iff_links _ (example_base left right)]
-  simp [example]
+  simp [sampleWorld]
 
-theorem both_mediated : Mediated (example true true) :=
+theorem both_mediated : Mediated (sampleWorld true true) :=
   (example_mediated true true).mpr ⟨rfl, rfl⟩
 
-theorem left_not_mediated : ¬ Mediated (example true false) := by
+theorem left_not_mediated : ¬ Mediated (sampleWorld true false) := by
   intro h
   exact (by decide : (false : Bool) ≠ true) ((example_mediated true false).mp h).2
 
-theorem right_not_mediated : ¬ Mediated (example false true) := by
+theorem right_not_mediated : ¬ Mediated (sampleWorld false true) := by
   intro h
   exact (by decide : (false : Bool) ≠ true) ((example_mediated false true).mp h).1
 
@@ -2580,7 +2580,7 @@ def base : Baseline Unit Unit World where
   evidence := fun _ _ => True
   active := fun _ => True
   models := fun _ => Base
-  live := fun _ _ => ⟨example true true, example_base true true⟩
+  live := fun _ _ => ⟨sampleWorld true true, example_base true true⟩
 
 theorem cell_exact (m : World) : Cell base () m ↔ Base m := by
   constructor
@@ -2591,13 +2591,13 @@ theorem cell_exact (m : World) : Cell base () m ↔ Base m := by
 
 theorem reciprocal_open : Open base () Mediated :=
   ⟨True.intro,
-    ⟨example true true, (cell_exact _).mpr (example_base true true), both_mediated⟩,
-    ⟨example true false, (cell_exact _).mpr (example_base true false), left_not_mediated⟩⟩
+    ⟨sampleWorld true true, (cell_exact _).mpr (example_base true true), both_mediated⟩,
+    ⟨sampleWorld true false, (cell_exact _).mpr (example_base true false), left_not_mediated⟩⟩
 
 theorem joint_support : Support base () bridge {true, false} Mediated := by
-  refine ⟨True.intro, ⟨example true true, (cell_exact _).mpr (example_base true true), ?_⟩, ?_⟩
+  refine ⟨True.intro, ⟨sampleWorld true true, (cell_exact _).mpr (example_base true true), ?_⟩, ?_⟩
   · intro i _
-    cases i <;> simp [bridge, example]
+    cases i <;> simp [bridge, sampleWorld]
   · intro m h
     apply (mediated_iff_links m ((cell_exact m).mp h.1)).mpr
     exact ⟨by simpa [bridge] using h.2 true (by decide),
@@ -2605,22 +2605,22 @@ theorem joint_support : Support base () bridge {true, false} Mediated := by
 
 theorem left_not_support : ¬ Support base () bridge {true} Mediated := by
   intro h
-  have hr : Restricted base () bridge {true} (example true false) := by
+  have hr : Restricted base () bridge {true} (sampleWorld true false) := by
     refine ⟨(cell_exact _).mpr (example_base true false), ?_⟩
     intro i hi
     have he := Finset.mem_singleton.mp hi
     subst i
-    simp [bridge, example]
+    simp [bridge, sampleWorld]
   exact left_not_mediated (h.2.2 _ hr)
 
 theorem right_not_support : ¬ Support base () bridge {false} Mediated := by
   intro h
-  have hr : Restricted base () bridge {false} (example false true) := by
+  have hr : Restricted base () bridge {false} (sampleWorld false true) := by
     refine ⟨(cell_exact _).mpr (example_base false true), ?_⟩
     intro i hi
     have he := Finset.mem_singleton.mp hi
     subst i
-    simp [bridge, example]
+    simp [bridge, sampleWorld]
   exact right_not_mediated (h.2.2 _ hr)
 
 end Reciprocity
