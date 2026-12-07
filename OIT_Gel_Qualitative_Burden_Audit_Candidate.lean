@@ -183,8 +183,8 @@ inductive Obligation where
   | number | bridge
   deriving DecidableEq
 
-def N : Set Obligation := fun x => x = .number
-def T : Set Obligation := fun x => x = .bridge
+def N : Set Obligation := {x : Obligation | x = Obligation.number}
+def T : Set Obligation := {x : Obligation | x = Obligation.bridge}
 def TSupported : Set Obligation := ∅
 
 def NumberGain (s t : Set Obligation) : Prop :=
