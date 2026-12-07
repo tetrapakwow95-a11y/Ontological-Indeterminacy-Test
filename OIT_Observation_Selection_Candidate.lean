@@ -1,0 +1,1926 @@
+import Mathlib
+
+/-!
+OIT — Central Meta-Theorem (semantic metatheory).
+A criterion is eligible only when admitted and finitely grounded in
+explicitly supplied anchors. A nonempty selection must respect the
+specified evidence equivalence on eligible criteria. Deductive
+acceptance is sound relative to every selected criterion's model class.
+
+The theorem does not establish that every philosophical justification
+is finite, that the anchors are independently warranted in reality,
+or that all metaphysical theories satisfy the countermodel hypotheses.
+Quantification over arbitrary predicates is metatheoretic, not an
+object-language first-order quantifier.
+-/
+namespace OIT.CentralMetaTheorem
+
+abbrev Claim (W : Type) := W → Prop
+abbrev Policy (W : Type) := Claim W → Prop
+
+def Entails {W : Type} (g q : Claim W) : Prop := ∀ w, g w → q w
+def Sat {W : Type} (g : Claim W) : Prop := ∃ w, g w
+def Sound {W : Type} (g : Claim W) (p : Policy W) : Prop :=
+  ∀ q, p q → Entails g q
+
+inductive Grounded {C : Type} (j : C → C → Prop) (a : C → Prop) : C → Prop
+  | anchor (c : C) : a c → Grounded j a c
+  | step (c k : C) : j k c → Grounded j a k → Grounded j a c
+
+def Eligible {C W : Type} (j : C → C → Prop) (a b : C → Prop)
+    (g : C → Claim W) (c : C) : Prop :=
+  b c ∧ Grounded j a c ∧ Sat (g c)
+
+def Agree {C I : Type} (e : I → C → Prop) (v : I → Prop) (c d : C) : Prop :=
+  ∀ i, v i → (e i c ↔ e i d)
+
+def Choice {C I : Type} (e : I → C → Prop) (v : I → Prop)
+    (b s : C → Prop) : Prop :=
+  (∃ c, b c ∧ s c) ∧
+    ∀ c d, b c → b d → Agree e v c d → (s c ↔ s d)
+
+def Accepts {C W : Type} (b s : C → Prop) (g : C → Claim W)
+    (p : Policy W) (q : Claim W) : Prop :=
+  p q ∧ ∀ c, b c → s c → Sound (g c) p
+
+def Licensed {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W) : Prop :=
+  ∃ s : C → Prop, ∃ p : Policy W, Choice e v b s ∧ Accepts b s g p q
+
+def Mixed {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W) : Prop :=
+  ∀ c, b c →
+    (∃ d w, b d ∧ Agree e v c d ∧ g d w ∧ q w) ∧
+    (∃ d w, b d ∧ Agree e v c d ∧ g d w ∧ ¬ q w)
+
+def Fiber {C I : Type} (e : I → C → Prop) (v : I → Prop) (c : C) : C → Prop :=
+  fun d => Agree e v c d
+
+theorem grounded_anchor_exists {C : Type} (j : C → C → Prop) (a : C → Prop)
+    (c : C) (h : Grounded j a c) : ∃ k, a k := by
+  induction h with
+  | anchor x hx => exact ⟨x, hx⟩
+  | step _ _ _ _ ih => exact ih
+
+theorem fiber_choice {C I : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (c : C) (hc : b c) : Choice e v b (Fiber e v c) := by
+  refine ⟨⟨c, hc, fun _ _ => Iff.rfl⟩, ?_⟩
+  intro x y _ _ h
+  constructor
+  · intro hx i hi
+    exact (hx i hi).trans (h i hi)
+  · intro hy i hi
+    exact (hy i hi).trans (h i hi).symm
+
+theorem licensed_exact {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W) :
+    Licensed e v b g q ↔
+      ∃ c, b c ∧ ∀ d, b d → Agree e v c d → Entails (g d) q := by
+  constructor
+  · rintro ⟨s, p, ⟨⟨c, hc, hs⟩, hn⟩, hp, hsound⟩
+    exact ⟨c, hc, fun d hd he => hsound d hd ((hn c d hc hd he).mp hs) q hp⟩
+  · rintro ⟨c, hc, h⟩
+    let s : C → Prop := Fiber e v c
+    let p : Policy W := fun r => ∀ d, b d → s d → Entails (g d) r
+    refine ⟨s, p, fiber_choice e v b c hc, ?_, ?_⟩
+    · exact h
+    · intro d hd hs r hr
+      exact hr d hd hs
+
+theorem unlicensed_exact {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W) :
+    ¬ Licensed e v b g q ↔
+      ∀ c, b c → ∃ d w, b d ∧ Agree e v c d ∧ g d w ∧ ¬ q w := by
+  classical
+  constructor
+  · intro hn c hc
+    by_contra he
+    apply hn
+    apply (licensed_exact e v b g q).mpr
+    refine ⟨c, hc, ?_⟩
+    intro d hd ha w hw
+    by_contra hq
+    exact he ⟨d, w, hd, ha, hw, hq⟩
+  · intro h hl
+    obtain ⟨c, hc, hp⟩ := (licensed_exact e v b g q).mp hl
+    obtain ⟨d, w, hd, he, hw, hn⟩ := h c hc
+    exact hn (hp d hd he w hw)
+
+theorem bilateral_exact {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W) :
+    (¬ Licensed e v b g q ∧ ¬ Licensed e v b g (fun w => ¬ q w)) ↔
+      Mixed e v b g q := by
+  classical
+  constructor
+  · intro h c hc
+    obtain ⟨d, w, hd, he, hw, hn⟩ :=
+      (unlicensed_exact e v b g (fun w => ¬ q w)).mp h.2 c hc
+    exact ⟨⟨d, w, hd, he, hw, Classical.byContradiction hn⟩,
+      (unlicensed_exact e v b g q).mp h.1 c hc⟩
+  · intro h
+    constructor
+    · exact (unlicensed_exact e v b g q).mpr (fun c hc => (h c hc).2)
+    · apply (unlicensed_exact e v b g (fun w => ¬ q w)).mpr
+      intro c hc
+      obtain ⟨d, w, hd, he, hw, hq⟩ := (h c hc).1
+      exact ⟨d, w, hd, he, hw, fun hn => hn hq⟩
+
+theorem choice_has_live_world {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (j : C → C → Prop) (a b : C → Prop) (g : C → Claim W)
+    (s : C → Prop) (h : Choice e v (Eligible j a b g) s) :
+    ∃ c w, Eligible j a b g c ∧ s c ∧ g c w := by
+  obtain ⟨c, hc, hs⟩ := h.1
+  obtain ⟨w, hw⟩ := hc.2.2
+  exact ⟨c, w, hc, hs, hw⟩
+
+theorem licensed_requires_anchor {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (j : C → C → Prop) (a b : C → Prop) (g : C → Claim W)
+    (q : Claim W) (h : Licensed e v (Eligible j a b g) g q) :
+    ∃ k, a k := by
+  obtain ⟨c, hc, _⟩ := (licensed_exact e v (Eligible j a b g) g q).mp h
+  exact grounded_anchor_exists j a c hc.2.1
+
+theorem no_anchors_no_license {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (j : C → C → Prop) (a b : C → Prop) (g : C → Claim W)
+    (q : Claim W) (ha : ∀ c, ¬ a c) :
+    ¬ Licensed e v (Eligible j a b g) g q := by
+  intro h
+  obtain ⟨k, hk⟩ := licensed_requires_anchor e v j a b g q h
+  exact ha k hk
+
+-- Central result: nonempty eligible criteria plus mixed evidence fibers
+-- exactly characterize nonvacuous bilateral failure of licensing.
+theorem central_oit {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (j : C → C → Prop) (a b : C → Prop) (g : C → Claim W) (q : Claim W) :
+    ((∃ c, Eligible j a b g c) ∧
+      Mixed e v (Eligible j a b g) g q) ↔
+    ((∃ c, Eligible j a b g c) ∧
+      ¬ Licensed e v (Eligible j a b g) g q ∧
+      ¬ Licensed e v (Eligible j a b g) g (fun w => ¬ q w)) := by
+  constructor
+  · rintro ⟨he, hm⟩
+    exact ⟨he, (bilateral_exact e v (Eligible j a b g) g q).mpr hm⟩
+  · rintro ⟨he, hp, hn⟩
+    exact ⟨he, (bilateral_exact e v (Eligible j a b g) g q).mp ⟨hp, hn⟩⟩
+
+-- Any licensed target must exclude every countermodel criterion from
+-- the eligible evidence fiber of at least one chosen criterion.
+theorem bridge_burden {C I W : Type} (e : I → C → Prop) (v : I → Prop)
+    (b : C → Prop) (g : C → Claim W) (q : Claim W)
+    (h : Licensed e v b g q) :
+    ∃ c, b c ∧ ∀ d w, b d → g d w → ¬ q w → ¬ Agree e v c d := by
+  obtain ⟨c, hc, hp⟩ := (licensed_exact e v b g q).mp h
+  refine ⟨c, hc, ?_⟩
+  intro d w hd hw hn he
+  exact hn (hp d hd he w hw)
+
+theorem license_monotone_evidence {C I W : Type} (e : I → C → Prop)
+    (v v' : I → Prop) (b : C → Prop) (g : C → Claim W) (q : Claim W)
+    (hv : ∀ i, v i → v' i) (h : Licensed e v b g q) :
+    Licensed e v' b g q := by
+  obtain ⟨c, hc, hp⟩ := (licensed_exact e v b g q).mp h
+  exact (licensed_exact e v' b g q).mpr
+    ⟨c, hc, fun d hd he => hp d hd (fun i hi => he i (hv i hi))⟩
+
+-- A concrete nonvacuous witness: both criteria have supplied anchors
+-- and a model. The target differs, although the evidence is identical.
+def All (_ : Bool) : Prop := True
+def NoEdge (_ _ : Bool) : Prop := False
+def E (_ _ : Bool) : Prop := False
+def Base (c w : Bool) : Prop := w = c
+def Target (w : Bool) : Prop := w = true
+def FineE (i c : Bool) : Prop := i = true ∧ c = true
+
+theorem bool_eligible (c : Bool) : Eligible NoEdge All All Base c :=
+  ⟨True.intro, Grounded.anchor c True.intro, ⟨c, rfl⟩⟩
+
+theorem bool_agree (c d : Bool) : Agree E All c d :=
+  fun _ _ => Iff.rfl
+
+theorem bool_mixed : Mixed E All (Eligible NoEdge All All Base) Base Target := by
+  intro c _
+  exact ⟨⟨true, true, bool_eligible true, bool_agree c true, rfl, rfl⟩,
+    ⟨false, false, bool_eligible false, bool_agree c false, rfl,
+      by change (false : Bool) ≠ true; decide⟩⟩
+
+theorem central_nonvacuous_example :
+    (∃ c, Eligible NoEdge All All Base c) ∧
+      ¬ Licensed E All (Eligible NoEdge All All Base) Base Target ∧
+      ¬ Licensed E All (Eligible NoEdge All All Base) Base (fun w => ¬ Target w) :=
+  (central_oit E All NoEdge All All Base Target).mp
+    ⟨⟨true, bool_eligible true⟩, bool_mixed⟩
+
+theorem fine_agreement (c d : Bool) (h : Agree FineE All c d) : c = d := by
+  have hh := h true True.intro
+  cases c <;> cases d
+  · rfl
+  · exfalso
+    have hz : FineE true false := hh.mpr ⟨rfl, rfl⟩
+    exact (by decide : (false : Bool) ≠ true) hz.2
+  · exfalso
+    have hz : FineE true false := hh.mp ⟨rfl, rfl⟩
+    exact (by decide : (false : Bool) ≠ true) hz.2
+  · rfl
+
+theorem fine_positive :
+    Licensed FineE All (Eligible NoEdge All All Base) Base Target := by
+  apply (licensed_exact FineE All (Eligible NoEdge All All Base) Base Target).mpr
+  refine ⟨true, bool_eligible true, ?_⟩
+  intro d _ he w hw
+  exact hw.trans (fine_agreement true d he).symm
+
+theorem fine_negative :
+    Licensed FineE All (Eligible NoEdge All All Base) Base (fun w => ¬ Target w) := by
+  apply (licensed_exact FineE All (Eligible NoEdge All All Base) Base (fun w => ¬ Target w)).mpr
+  refine ⟨false, bool_eligible false, ?_⟩
+  intro d _ he w hw hq
+  change w = d at hw
+  change w = true at hq
+  have hf : w = false := hw.trans (fine_agreement false d he).symm
+  exact (by decide : (false : Bool) ≠ true) (hf.symm.trans hq)
+
+-- Boundary: the same anchor and base package admits both directions
+-- under different choices once evidence separates the criteria.
+theorem not_universal_skepticism :
+    Licensed FineE All (Eligible NoEdge All All Base) Base Target ∧
+      Licensed FineE All (Eligible NoEdge All All Base) Base (fun w => ¬ Target w) :=
+  ⟨fine_positive, fine_negative⟩
+
+end OIT.CentralMetaTheorem
+
+
+/-!
+Unified specification, phase I. Standalone snapshot of the checked
+central core above, with an explicit baseline record. Admissibility
+is a declared input; finite anchoring is one instance, not mandatory.
+The types of criteria, observations and worlds are metatheoretic.
+Worlds may be first-order structures with a fixed target translation.
+This is a semantic specification, not a general decision procedure.
+-/
+namespace OIT.UnifiedFramework
+
+open OIT.CentralMetaTheorem (Agree Eligible Licensed Mixed licensed_exact)
+
+structure Baseline (C I W : Type) where
+  admit : C → Prop
+  evidence : I → C → Prop
+  active : I → Prop
+  models : C → W → Prop
+  live : ∀ c, admit c → ∃ w, models c w
+
+variable {C I W : Type}
+
+def Cell (b : Baseline C I W) (c : C) (w : W) : Prop :=
+  ∃ d, b.admit d ∧ Agree b.evidence b.active c d ∧ b.models d w
+
+def Positive (b : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  b.admit c ∧ ∀ w, Cell b c w → q w
+
+def Open (b : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  b.admit c ∧ (∃ w, Cell b c w ∧ q w) ∧
+    (∃ w, Cell b c w ∧ ¬ q w)
+
+def Possible (b : Baseline C I W) (q : W → Prop) : Prop :=
+  ∃ c, Positive b c q
+
+def Robust (b : Baseline C I W) (q : W → Prop) : Prop :=
+  (∃ c, b.admit c) ∧ ∀ c, b.admit c → Positive b c q
+
+def Envelope (b : Baseline C I W) (w : W) : Prop :=
+  ∃ c, b.admit c ∧ b.models c w
+
+-- Existing finite-anchor specification is an instance.
+def anchored (j : C → C → Prop) (a r : C → Prop)
+    (e : I → C → Prop) (v : I → Prop) (g : C → W → Prop) :
+    Baseline C I W where
+  admit := Eligible j a r g
+  evidence := e
+  active := v
+  models := g
+  live := fun _ hc => hc.2.2
+
+theorem own_model_in_cell (b : Baseline C I W) (c : C) (w : W)
+    (hc : b.admit c) (hw : b.models c w) : Cell b c w :=
+  ⟨c, hc, fun _ _ => Iff.rfl, hw⟩
+
+theorem cell_live (b : Baseline C I W) (c : C) (hc : b.admit c) :
+    ∃ w, Cell b c w := by
+  obtain ⟨w, hw⟩ := b.live c hc
+  exact ⟨w, own_model_in_cell b c w hc hw⟩
+
+theorem cell_equivalent (b : Baseline C I W) (c d : C)
+    (he : Agree b.evidence b.active c d) (w : W) :
+    Cell b c w ↔ Cell b d w := by
+  constructor
+  · rintro ⟨x, hx, hcx, hw⟩
+    exact ⟨x, hx, fun i hi => (he i hi).symm.trans (hcx i hi), hw⟩
+  · rintro ⟨x, hx, hdx, hw⟩
+    exact ⟨x, hx, fun i hi => (he i hi).trans (hdx i hi), hw⟩
+
+theorem possible_central_exact (b : Baseline C I W) (q : W → Prop) :
+    Possible b q ↔ Licensed b.evidence b.active b.admit b.models q := by
+  rw [licensed_exact]
+  constructor
+  · rintro ⟨c, hc, hp⟩
+    exact ⟨c, hc, fun d hd he w hw => hp w ⟨d, hd, he, hw⟩⟩
+  · rintro ⟨c, hc, hp⟩
+    exact ⟨c, hc, fun w ⟨d, hd, he, hw⟩ => hp d hd he w hw⟩
+
+theorem open_central_exact (b : Baseline C I W) (q : W → Prop) :
+    (∀ c, b.admit c → Open b c q) ↔
+      Mixed b.evidence b.active b.admit b.models q := by
+  constructor
+  · intro h c hc
+    obtain ⟨_, ⟨x, ⟨d, hd, he, hx⟩, hp⟩, ⟨y, ⟨k, hk, hf, hy⟩, hn⟩⟩ := h c hc
+    exact ⟨⟨d, x, hd, he, hx, hp⟩, ⟨k, y, hk, hf, hy, hn⟩⟩
+  · intro h c hc
+    obtain ⟨⟨d, x, hd, he, hx, hp⟩, ⟨k, y, hk, hf, hy, hn⟩⟩ := h c hc
+    exact ⟨hc, ⟨x, ⟨d, hd, he, hx⟩, hp⟩, ⟨y, ⟨k, hk, hf, hy⟩, hn⟩⟩
+
+theorem bilateral_exact (b : Baseline C I W) (q : W → Prop) :
+    (¬ Possible b q ∧ ¬ Possible b (fun w => ¬ q w)) ↔
+      ∀ c, b.admit c → Open b c q := by
+  rw [possible_central_exact, possible_central_exact, open_central_exact]
+  exact OIT.CentralMetaTheorem.bilateral_exact b.evidence b.active b.admit b.models q
+
+theorem local_exclusive (b : Baseline C I W) (c : C) (q : W → Prop)
+    (hp : Positive b c q) (hn : Positive b c (fun w => ¬ q w)) : False := by
+  obtain ⟨w, hw⟩ := cell_live b c hp.1
+  exact hn.2 w hw (hp.2 w hw)
+
+theorem open_blocks_positive (b : Baseline C I W) (c : C) (q : W → Prop)
+    (ho : Open b c q) : ¬ Positive b c q := by
+  intro hp
+  obtain ⟨w, hw, hn⟩ := ho.2.2
+  exact hn (hp.2 w hw)
+
+theorem open_blocks_negative (b : Baseline C I W) (c : C) (q : W → Prop)
+    (ho : Open b c q) : ¬ Positive b c (fun w => ¬ q w) := by
+  intro hn
+  obtain ⟨w, hw, hp⟩ := ho.2.1
+  exact hn.2 w hw hp
+
+theorem local_trichotomy (b : Baseline C I W) (c : C) (q : W → Prop)
+    (hc : b.admit c) :
+    Positive b c q ∨ Positive b c (fun w => ¬ q w) ∨ Open b c q := by
+  classical
+  by_cases hp : ∀ w, Cell b c w → q w
+  · exact Or.inl ⟨hc, hp⟩
+  · by_cases hn : ∀ w, Cell b c w → ¬ q w
+    · exact Or.inr (Or.inl ⟨hc, hn⟩)
+    · refine Or.inr (Or.inr ⟨hc, ?_, ?_⟩)
+      · by_contra he
+        apply hn
+        intro w hw hq
+        exact he ⟨w, hw, hq⟩
+      · by_contra he
+        apply hp
+        intro w hw
+        by_contra hq
+        exact he ⟨w, hw, hq⟩
+
+theorem robust_envelope_exact (b : Baseline C I W) (q : W → Prop) :
+    Robust b q ↔ (∃ c, b.admit c) ∧ ∀ w, Envelope b w → q w := by
+  constructor
+  · rintro ⟨hl, h⟩
+    refine ⟨hl, ?_⟩
+    rintro w ⟨c, hc, hw⟩
+    exact (h c hc).2 w (own_model_in_cell b c w hc hw)
+  · rintro ⟨hl, h⟩
+    refine ⟨hl, fun c hc => ⟨hc, ?_⟩⟩
+    rintro w ⟨d, hd, _, hw⟩
+    exact h w ⟨d, hd, hw⟩
+
+theorem robust_implies_possible (b : Baseline C I W) (q : W → Prop)
+    (h : Robust b q) : Possible b q := by
+  obtain ⟨c, hc⟩ := h.1
+  exact ⟨c, h.2 c hc⟩
+
+-- Intra-criterion and inter-criterion witnesses are distinguished.
+def Intra (b : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  (∃ w, b.models c w ∧ q w) ∧ (∃ w, b.models c w ∧ ¬ q w)
+
+def Inter (b : Baseline C I W) (c : C) (q : W → Prop) : Prop :=
+  ∃ d k, b.admit d ∧ b.admit k ∧
+    Agree b.evidence b.active c d ∧ Agree b.evidence b.active c k ∧
+    (∀ w, b.models d w → q w) ∧ (∀ w, b.models k w → ¬ q w)
+
+theorem intra_implies_open (b : Baseline C I W) (c : C) (q : W → Prop)
+    (hc : b.admit c) (h : Intra b c q) : Open b c q := by
+  obtain ⟨⟨x, hx, hp⟩, ⟨y, hy, hn⟩⟩ := h
+  exact ⟨hc, ⟨x, own_model_in_cell b c x hc hx, hp⟩,
+    ⟨y, own_model_in_cell b c y hc hy, hn⟩⟩
+
+theorem inter_implies_open (b : Baseline C I W) (c : C) (q : W → Prop)
+    (hc : b.admit c) (h : Inter b c q) : Open b c q := by
+  obtain ⟨d, k, hd, hk, he, hf, hp, hn⟩ := h
+  obtain ⟨x, hx⟩ := b.live d hd
+  obtain ⟨y, hy⟩ := b.live k hk
+  exact ⟨hc, ⟨x, ⟨d, hd, he, hx⟩, hp x hx⟩, ⟨y, ⟨k, hk, hf, hy⟩, hn y hy⟩⟩
+
+theorem open_decomposition (b : Baseline C I W) (c : C) (q : W → Prop)
+    (hc : b.admit c) :
+    Open b c q ↔
+      (∃ d, b.admit d ∧ Agree b.evidence b.active c d ∧ Intra b d q) ∨
+      Inter b c q := by
+  classical
+  constructor
+  · intro ho
+    by_cases hi : ∃ d, b.admit d ∧ Agree b.evidence b.active c d ∧ Intra b d q
+    · exact Or.inl hi
+    · obtain ⟨_, ⟨x, ⟨d, hd, he, hx⟩, hp⟩, ⟨y, ⟨k, hk, hf, hy⟩, hn⟩⟩ := ho
+      refine Or.inr ⟨d, k, hd, hk, he, hf, ?_, ?_⟩
+      · intro w hw
+        by_contra hq
+        exact hi ⟨d, hd, he, ⟨⟨x, hx, hp⟩, ⟨w, hw, hq⟩⟩⟩
+      · intro w hw hq
+        exact hi ⟨k, hk, hf, ⟨⟨w, hw, hq⟩, ⟨y, hy, hn⟩⟩⟩
+  · rintro (⟨d, hd, he, ⟨⟨x, hx, hp⟩, ⟨y, hy, hn⟩⟩⟩ | hi)
+    · exact ⟨hc, ⟨x, ⟨d, hd, he, hx⟩, hp⟩, ⟨y, ⟨d, hd, he, hy⟩, hn⟩⟩
+    · exact inter_implies_open b c q hc hi
+
+-- Operations are distinguished by their hypotheses, although they
+-- share the semantic inclusion principle.
+theorem partition_refinement (b f : Baseline C I W)
+    (ha : ∀ d, f.admit d → b.admit d)
+    (hg : ∀ d w, f.models d w → b.models d w)
+    (he : ∀ c d, Agree f.evidence f.active c d →
+      Agree b.evidence b.active c d) :
+    ∀ c w, Cell f c w → Cell b c w := by
+  rintro c w ⟨d, hd, hf, hw⟩
+  exact ⟨d, ha d hd, he c d hf, hg d w hw⟩
+
+theorem positive_transfer (b f : Baseline C I W) (c : C) (q : W → Prop)
+    (hc : f.admit c) (hs : ∀ w, Cell f c w → Cell b c w)
+    (hp : Positive b c q) : Positive f c q :=
+  ⟨hc, fun w hw => hp.2 w (hs w hw)⟩
+
+-- Same eligible criteria and model classes: partition choice does
+-- not change global robust consequence, unlike existential licensing.
+theorem robust_partition_invariant (b f : Baseline C I W) (q : W → Prop)
+    (ha : ∀ d, b.admit d ↔ f.admit d)
+    (hg : ∀ d w, b.models d w ↔ f.models d w) :
+    Robust b q ↔ Robust f q := by
+  rw [robust_envelope_exact, robust_envelope_exact]
+  constructor
+  · rintro ⟨⟨c, hc⟩, h⟩
+    refine ⟨⟨c, (ha c).mp hc⟩, ?_⟩
+    rintro w ⟨d, hd, hw⟩
+    exact h w ⟨d, (ha d).mpr hd, (hg d w).mpr hw⟩
+  · rintro ⟨⟨c, hc⟩, h⟩
+    refine ⟨⟨c, (ha c).mpr hc⟩, ?_⟩
+    rintro w ⟨d, hd, hw⟩
+    exact h w ⟨d, (ha d).mp hd, (hg d w).mp hw⟩
+
+-- A family profile is not a single Boolean aggregate. A robust
+-- aggregate is separately defined and excludes an empty family.
+def FamilyRobust {J : Type} (f : J → Baseline C I W)
+    (admissible : J → Prop) (q : W → Prop) : Prop :=
+  (∃ j, admissible j) ∧ ∀ j, admissible j → Robust (f j) q
+
+theorem empty_family_abstains {J : Type} (f : J → Baseline C I W)
+    (a : J → Prop) (q : W → Prop) (h : ∀ j, ¬ a j) :
+    ¬ FamilyRobust f a q := by
+  rintro ⟨⟨j, hj⟩, _⟩
+  exact h j hj
+
+theorem family_not_both {J : Type} (f : J → Baseline C I W)
+    (a : J → Prop) (q : W → Prop)
+    (hp : FamilyRobust f a q) (hn : FamilyRobust f a (fun w => ¬ q w)) : False := by
+  obtain ⟨j, hj⟩ := hp.1
+  obtain ⟨c, hc⟩ := (hp.2 j hj).1
+  exact local_exclusive (f j) c q ((hp.2 j hj).2 c hc) ((hn.2 j hj).2 c hc)
+
+theorem family_restriction {J : Type} (f : J → Baseline C I W)
+    (a r : J → Prop) (q : W → Prop)
+    (hl : ∃ j, r j) (hs : ∀ j, r j → a j)
+    (h : FamilyRobust f a q) : FamilyRobust f r q :=
+  ⟨hl, fun j hj => h.2 j (hs j hj)⟩
+
+end OIT.UnifiedFramework
+
+
+/-!
+Unified framework, phase II: finite bridge sensitivity.
+A bridge library is a declared input. Restrictions are applied to a
+fixed eligible evidence cell; this is not a partition refinement.
+Support includes satisfiability. Minimal means inclusion-minimal,
+not minimum cardinality, and not independent epistemic warrant.
+All results are semantic specifications, not a decision procedure
+for arbitrary first-order entailment.
+-/
+namespace OIT.BaselineSensitivity
+
+open OIT.UnifiedFramework (Baseline Cell cell_live)
+
+variable {C I W A : Type}
+
+def Restricted (b : Baseline C I W) (c : C) (bridge : A → W → Prop)
+    (s : Finset A) (w : W) : Prop :=
+  Cell b c w ∧ ∀ a ∈ s, bridge a w
+
+def Support (b : Baseline C I W) (c : C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) : Prop :=
+  b.admit c ∧ (∃ w, Restricted b c bridge s w) ∧
+    ∀ w, Restricted b c bridge s w → q w
+
+def Minimal (b : Baseline C I W) (c : C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) : Prop :=
+  Support b c bridge s q ∧
+    ∀ t : Finset A, t ⊂ s → ¬ Support b c bridge t q
+
+theorem restricted_antitone (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (s t : Finset A)
+    (hst : s ⊆ t) (w : W) (hw : Restricted b c bridge t w) :
+    Restricted b c bridge s w :=
+  ⟨hw.1, fun a ha => hw.2 a (hst ha)⟩
+
+theorem empty_restriction (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (w : W) :
+    Restricted b c bridge ∅ w ↔ Cell b c w := by
+  constructor
+  · exact fun h => h.1
+  · intro h
+    refine ⟨h, ?_⟩
+    simp
+
+theorem empty_support_exact (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (q : W → Prop) :
+    Support b c bridge ∅ q ↔ OIT.UnifiedFramework.Positive b c q := by
+  constructor
+  · rintro ⟨hc, _, h⟩
+    exact ⟨hc, fun w hw => h w ((empty_restriction b c bridge w).mpr hw)⟩
+  · rintro ⟨hc, h⟩
+    obtain ⟨w, hw⟩ := cell_live b c hc
+    exact ⟨hc, ⟨w, (empty_restriction b c bridge w).mpr hw⟩,
+      fun x hx => h x hx.1⟩
+
+theorem support_transfer_if_live (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (s t : Finset A) (q : W → Prop)
+    (hst : s ⊆ t) (hl : ∃ w, Restricted b c bridge t w)
+    (hs : Support b c bridge s q) : Support b c bridge t q :=
+  ⟨hs.1, hl, fun w hw => hs.2.2 w (restricted_antitone b c bridge s t hst w hw)⟩
+
+theorem inconsistent_not_support (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (s : Finset A) (q : W → Prop)
+    (h : ¬ ∃ w, Restricted b c bridge s w) : ¬ Support b c bridge s q :=
+  fun hs => h hs.2.1
+
+theorem opposite_support_exclusive (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (s : Finset A) (q : W → Prop)
+    (hp : Support b c bridge s q)
+    (hn : Support b c bridge s (fun w => ¬ q w)) : False := by
+  obtain ⟨w, hw⟩ := hp.2.1
+  exact hn.2.2 w hw (hp.2.2 w hw)
+
+-- Generic finite minimization. No decidability hypothesis on P.
+theorem finite_minimal {X : Type} (p : Finset X → Prop)
+    (pool : Finset X) (h : p pool) :
+    ∃ s : Finset X, s ⊆ pool ∧ p s ∧
+      ∀ t : Finset X, t ⊂ s → ¬ p t := by
+  classical
+  have hex : ∃ n : ℕ, ∃ s : Finset X, s ⊆ pool ∧ p s ∧ s.card = n :=
+    ⟨pool.card, pool, fun _ ha => ha, h, rfl⟩
+  obtain ⟨s, hs, hp, hc⟩ := Nat.find_spec hex
+  refine ⟨s, hs, hp, ?_⟩
+  intro t ht hpt
+  have hle : Nat.find hex ≤ t.card :=
+    Nat.find_min' hex ⟨t, fun a ha => hs (ht.subset ha), hpt, rfl⟩
+  have hlt := Finset.card_lt_card ht
+  rw [hc] at hlt
+  exact (Nat.not_lt_of_ge hle) hlt
+
+theorem minimal_exists (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (pool : Finset A) (q : W → Prop)
+    (hp : Support b c bridge pool q) :
+    ∃ s : Finset A, s ⊆ pool ∧ Minimal b c bridge s q := by
+  obtain ⟨s, hs, h, hm⟩ := finite_minimal
+    (fun t => Support b c bridge t q) pool hp
+  exact ⟨s, hs, h, hm⟩
+
+-- Minimality has an explicit countermodel certificate for every
+-- proper subset: the original supporting witness ensures liveness.
+theorem minimal_countermodels (b : Baseline C I W) (c : C)
+    (bridge : A → W → Prop) (s : Finset A) (q : W → Prop) :
+    Minimal b c bridge s q ↔
+      Support b c bridge s q ∧
+      ∀ t : Finset A, t ⊂ s →
+        ∃ w, Restricted b c bridge t w ∧ ¬ q w := by
+  classical
+  constructor
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht
+    obtain ⟨w, hw⟩ := hs.2.1
+    by_contra hno
+    apply hm t ht
+    refine ⟨hs.1, ⟨w, restricted_antitone b c bridge t s ht.subset w hw⟩, ?_⟩
+    intro x hx
+    by_contra hn
+    exact hno ⟨x, hx, hn⟩
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht h
+    obtain ⟨w, hw, hn⟩ := hm t ht
+    exact hn (h.2.2 w hw)
+
+def FamilySupport {J : Type} (f : J → Baseline C I W)
+    (active : J → Prop) (center : J → C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) : Prop :=
+  (∃ j, active j) ∧ ∀ j, active j → Support (f j) (center j) bridge s q
+
+def FamilyMinimal {J : Type} (f : J → Baseline C I W)
+    (active : J → Prop) (center : J → C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) : Prop :=
+  FamilySupport f active center bridge s q ∧
+  ∀ t : Finset A, t ⊂ s → ¬ FamilySupport f active center bridge t q
+
+theorem family_minimal_exists {J : Type} (f : J → Baseline C I W)
+    (active : J → Prop) (center : J → C) (bridge : A → W → Prop)
+    (pool : Finset A) (q : W → Prop)
+    (hp : FamilySupport f active center bridge pool q) :
+    ∃ s : Finset A, s ⊆ pool ∧ FamilyMinimal f active center bridge s q := by
+  obtain ⟨s, hs, h, hm⟩ := finite_minimal
+    (fun t => FamilySupport f active center bridge t q) pool hp
+  exact ⟨s, hs, h, hm⟩
+
+theorem family_support_restriction {J : Type} (f : J → Baseline C I W)
+    (a r : J → Prop) (center : J → C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) (hl : ∃ j, r j)
+    (hr : ∀ j, r j → a j) (hp : FamilySupport f a center bridge s q) :
+    FamilySupport f r center bridge s q :=
+  ⟨hl, fun j hj => hp.2 j (hr j hj)⟩
+
+theorem family_minimal_countermodels {J : Type} (f : J → Baseline C I W)
+    (active : J → Prop) (center : J → C) (bridge : A → W → Prop)
+    (s : Finset A) (q : W → Prop) :
+    FamilyMinimal f active center bridge s q ↔
+      FamilySupport f active center bridge s q ∧
+      ∀ t : Finset A, t ⊂ s →
+        ∃ j w, active j ∧ Restricted (f j) (center j) bridge t w ∧ ¬ q w := by
+  classical
+  constructor
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht
+    by_contra hno
+    apply hm t ht
+    refine ⟨hs.1, ?_⟩
+    intro j hj
+    have h := hs.2 j hj
+    obtain ⟨w, hw⟩ := h.2.1
+    refine ⟨h.1, ⟨w, restricted_antitone (f j) (center j) bridge t s ht.subset w hw⟩, ?_⟩
+    intro x hx
+    by_contra hn
+    exact hno ⟨j, x, hj, hx, hn⟩
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht h
+    obtain ⟨j, w, hj, hw, hn⟩ := hm t ht
+    exact hn ((h.2 j hj).2.2 w hw)
+
+-- Example: two independent Boolean constraints jointly force the
+-- target, neither alone does. This is illustrative, not historical.
+def toy (k : Bool) : Baseline Unit Unit (Bool × Bool) where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ w => k = false ∨ w.1 = true
+  live := by
+    intro _ _
+    exact ⟨(true, true), Or.inr rfl⟩
+
+def toyBridge (a : Bool) (w : Bool × Bool) : Prop :=
+  if a then w.1 = true else w.2 = true
+
+def toyTarget (w : Bool × Bool) : Prop :=
+  w.1 = true ∧ w.2 = true
+
+def both : Finset Bool := {true, false}
+
+theorem toy_cell (k : Bool) (w : Bool × Bool) :
+    Cell (toy k) () w ↔ k = false ∨ w.1 = true := by
+  constructor
+  · rintro ⟨_, _, _, hw⟩
+    exact hw
+  · intro hw
+    exact ⟨(), True.intro, fun _ _ => Iff.rfl, hw⟩
+
+theorem toy_joint_support (k : Bool) :
+    Support (toy k) () toyBridge both toyTarget := by
+  refine ⟨True.intro, ⟨(true, true), (toy_cell k _).mpr (Or.inr rfl), ?_⟩, ?_⟩
+  · intro a _
+    cases a <;> rfl
+  · intro w hw
+    have h1 := hw.2 true (by decide)
+    have h2 := hw.2 false (by decide)
+    exact ⟨h1, h2⟩
+
+theorem toy_first_not_enough :
+    ¬ Support (toy false) () toyBridge {true} toyTarget := by
+  intro h
+  have hw : Restricted (toy false) () toyBridge {true} (true, false) := by
+    refine ⟨(toy_cell false _).mpr (Or.inl rfl), ?_⟩
+    intro a ha
+    have he : a = true := Finset.mem_singleton.mp ha
+    subst a
+    rfl
+  have hh := (h.2.2 _ hw).2
+  exact (by decide : (false : Bool) ≠ true) hh
+
+theorem toy_second_not_enough :
+    ¬ Support (toy false) () toyBridge {false} toyTarget := by
+  intro h
+  have hw : Restricted (toy false) () toyBridge {false} (false, true) := by
+    refine ⟨(toy_cell false _).mpr (Or.inl rfl), ?_⟩
+    intro a ha
+    have he : a = false := Finset.mem_singleton.mp ha
+    subst a
+    rfl
+  have hh := (h.2.2 _ hw).1
+  exact (by decide : (false : Bool) ≠ true) hh
+
+theorem toy_second_enough_on_stronger :
+    Support (toy true) () toyBridge {false} toyTarget := by
+  refine ⟨True.intro, ⟨(true, true), (toy_cell true _).mpr (Or.inr rfl), ?_⟩, ?_⟩
+  · intro a ha
+    have he : a = false := Finset.mem_singleton.mp ha
+    subst a
+    rfl
+  · intro w hw
+    refine ⟨?_, hw.2 false (by decide)⟩
+    rcases (toy_cell true w).mp hw.1 with h | h
+    · exact False.elim ((by decide : (true : Bool) ≠ false) h)
+    · exact h
+
+end OIT.BaselineSensitivity
+
+namespace OIT.GeneralIndividuationAudit
+
+structure Profile (A : Type) where
+  act : A → Prop
+  diff : A → A → Prop -- diff d x: d is a difference in x
+  recv : A → A → Prop -- recv x r: x is received in r
+
+def Added {A : Type} (m : Profile A) (x : A) : Prop := ∃ d, m.diff d x
+def Received {A : Type} (m : Profile A) (x : A) : Prop := ∃ r, m.recv x r
+def PE {A : Type} (m : Profile A) (x : A) : Prop :=
+  m.act x ∧ ¬ Added m x ∧ ¬ Received m x
+
+def Modes {A : Type} (m : Profile A) (x y : A) : Prop :=
+  (Added m x ∨ Added m y) ∨
+  (∃ r s, m.recv x r ∧ m.recv y s ∧ r ≠ s) ∨
+  ((¬ Received m x ∧ Received m y) ∨ (¬ Received m y ∧ Received m x))
+
+def Separates {A : Type} (m : Profile A) (g x y : A) : Prop :=
+  ((m.diff g x ∧ ¬ m.diff g y) ∨ (m.diff g y ∧ ¬ m.diff g x)) ∨
+  ((m.recv x g ∧ ¬ m.recv y g) ∨ (m.recv y g ∧ ¬ m.recv x g))
+
+def DistinctProfiles {A : Type} (m : Profile A) (x y : A) : Prop :=
+  ∃ g, Separates m g x y
+
+def General {A : Type} (m : Profile A) (Q : A → A → Prop) : Prop :=
+  ∀ x y, m.act x → m.act y → x ≠ y → Q x y
+
+def Comp {A : Type} (m : Profile A) (Q : A → A → Prop) : Prop :=
+  ∀ x y, m.act x → m.act y → ¬ PE m x → ¬ PE m y → x ≠ y → Q x y
+
+def Unique {A : Type} (m : Profile A) : Prop :=
+  ∀ x y, PE m x → PE m y → x = y
+
+def P {A : Type} (m : Profile A) : Prop := General m (Modes m)
+def Pstar {A : Type} (m : Profile A) : Prop := General m (DistinctProfiles m)
+def Pcomp {A : Type} (m : Profile A) : Prop := Comp m (Modes m)
+def PstarComp {A : Type} (m : Profile A) : Prop := Comp m (DistinctProfiles m)
+
+theorem pure_no_modes {A : Type} (m : Profile A) (x y : A)
+    (hx : PE m x) (hy : PE m y) : ¬ Modes m x y := by
+  rintro (h | h | h)
+  · exact h.elim hx.2.1 hy.2.1
+  · obtain ⟨r, s, hr, _, _⟩ := h
+    exact hx.2.2 ⟨r, hr⟩
+  · rcases h with h | h
+    · exact hy.2.2 h.2
+    · exact hx.2.2 h.2
+
+theorem pure_no_separation {A : Type} (m : Profile A) (x y : A)
+    (hx : PE m x) (hy : PE m y) : ¬ DistinctProfiles m x y := by
+  rintro ⟨g, h⟩
+  rcases h with (h | h) | (h | h)
+  · exact hx.2.1 ⟨g, h.1⟩
+  · exact hy.2.1 ⟨g, h.1⟩
+  · exact hx.2.2 ⟨g, h.1⟩
+  · exact hy.2.2 ⟨g, h.1⟩
+
+theorem nonpure_has_feature {A : Type} (m : Profile A) (x : A)
+    (ha : m.act x) (hn : ¬ PE m x) : Added m x ∨ Received m x := by
+  classical
+  by_cases hd : Added m x
+  · exact Or.inl hd
+  by_cases hr : Received m x
+  · exact Or.inr hr
+  exact (hn ⟨ha, hd, hr⟩).elim
+
+theorem separates_symm {A : Type} (m : Profile A) (g x y : A) :
+    Separates m g x y → Separates m g y x := by
+  intro h
+  rcases h with (h | h) | (h | h)
+  · exact Or.inl (Or.inr h)
+  · exact Or.inl (Or.inl h)
+  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inl h)
+
+theorem profile_symm {A : Type} (m : Profile A) (x y : A) :
+    DistinctProfiles m x y → DistinctProfiles m y x := by
+  rintro ⟨g, hg⟩
+  exact ⟨g, separates_symm m g x y hg⟩
+
+theorem mixed_profiles {A : Type} (m : Profile A) (x y : A)
+    (hx : PE m x) (hy : m.act y) (hn : ¬ PE m y) : DistinctProfiles m x y := by
+  rcases nonpure_has_feature m y hy hn with ⟨d, hd⟩ | ⟨r, hr⟩
+  · exact ⟨d, Or.inl (Or.inr ⟨hd, fun h => hx.2.1 ⟨d, h⟩⟩)⟩
+  · exact ⟨r, Or.inr (Or.inr ⟨hr, fun h => hx.2.2 ⟨r, h⟩⟩)⟩
+
+theorem profiles_imply_modes {A : Type} (m : Profile A) (x y : A) :
+    DistinctProfiles m x y → Modes m x y := by
+  classical
+  rintro ⟨g, h⟩
+  rcases h with (h | h) | (h | h)
+  · exact Or.inl (Or.inl ⟨g, h.1⟩)
+  · exact Or.inl (Or.inr ⟨g, h.1⟩)
+  · by_cases hy : Received m y
+    · obtain ⟨s, hs⟩ := hy
+      exact Or.inr (Or.inl ⟨g, s, h.1, hs, fun e => h.2 (e.symm ▸ hs)⟩)
+    · exact Or.inr (Or.inr (Or.inr ⟨hy, ⟨g, h.1⟩⟩))
+  · by_cases hx : Received m x
+    · obtain ⟨r, hr⟩ := hx
+      exact Or.inr (Or.inl ⟨r, g, hr, h.1, fun e => h.2 (e ▸ hr)⟩)
+    · exact Or.inr (Or.inr (Or.inl ⟨hx, ⟨g, h.1⟩⟩))
+
+theorem split_general {A : Type} (m : Profile A) (Q : A → A → Prop)
+    (block : ∀ x y, PE m x → PE m y → ¬ Q x y)
+    (mixedL : ∀ x y, PE m x → m.act y → ¬ PE m y → Q x y)
+    (mixedR : ∀ x y, m.act x → ¬ PE m x → PE m y → Q x y) :
+    General m Q ↔ Comp m Q ∧ Unique m := by
+  classical
+  constructor
+  · intro h
+    refine ⟨fun x y hx hy _ _ hn => h x y hx hy hn, ?_⟩
+    intro x y hx hy
+    by_contra hn
+    exact block x y hx hy (h x y hx.1 hy.1 hn)
+  · rintro ⟨hc, hu⟩ x y hx hy hn
+    by_cases px : PE m x
+    · by_cases py : PE m y
+      · exact (hn (hu x y px py)).elim
+      · exact mixedL x y px hy py
+    · by_cases py : PE m y
+      · exact mixedR x y hx px py
+      · exact hc x y hx hy px py hn
+
+theorem modes_split {A : Type} (m : Profile A) : P m ↔ Pcomp m ∧ Unique m := by
+  exact split_general m (Modes m) (pure_no_modes m)
+    (fun x y hx hy hn => profiles_imply_modes m x y (mixed_profiles m x y hx hy hn))
+    (fun x y hx hn hy => profiles_imply_modes m x y
+      (profile_symm m y x (mixed_profiles m y x hy hx hn)))
+
+theorem pstar_split {A : Type} (m : Profile A) : Pstar m ↔ PstarComp m ∧ Unique m := by
+  exact split_general m (DistinctProfiles m) (pure_no_separation m) (mixed_profiles m)
+    (fun x y hx hn hy => profile_symm m y x (mixed_profiles m y x hy hx hn))
+
+theorem pstar_implies_p {A : Type} (m : Profile A) (h : Pstar m) : P m := by
+  intro x y hx hy hn
+  exact profiles_imply_modes m x y (h x y hx hy hn)
+
+theorem bridge_equivalence_relative {A : Type} (m : Profile A) (hc : PstarComp m) :
+    (PstarComp m → Unique m) ↔ Unique m :=
+  ⟨fun h => h hc, fun h _ => h⟩
+
+-- Nonvacuous mixed model: two pure acts, two nonpure acts with distinct profiles.
+def four : Profile (Fin 4) where
+  act := fun _ => True
+  diff := fun d x => d = x ∧ x ≠ 0 ∧ x ≠ 1
+  recv := fun _ _ => False
+
+theorem four_pure (x : Fin 4) : PE four x ↔ x = 0 ∨ x = 1 := by
+  constructor
+  · intro h
+    classical
+    by_cases h0 : x = 0
+    · exact Or.inl h0
+    by_cases h1 : x = 1
+    · exact Or.inr h1
+    exact (h.2.1 ⟨x, rfl, h0, h1⟩).elim
+  · intro h
+    refine ⟨True.intro, ?_, ?_⟩
+    · rintro ⟨d, hd⟩
+      exact h.elim hd.2.1 hd.2.2
+    · rintro ⟨r, hr⟩
+      exact hr
+
+theorem four_comp : PstarComp four := by
+  intro x y _ _ hx _ hn
+  have h0 : x ≠ 0 := fun e => hx ((four_pure x).2 (Or.inl e))
+  have h1 : x ≠ 1 := fun e => hx ((four_pure x).2 (Or.inr e))
+  refine ⟨x, Or.inl (Or.inl ⟨⟨rfl, h0, h1⟩, ?_⟩)⟩
+  intro h
+  exact hn h.1
+
+theorem four_not_unique : ¬ Unique four := by
+  intro h
+  exact (by decide : (0 : Fin 4) ≠ 1)
+    (h 0 1 ((four_pure 0).2 (Or.inl rfl)) ((four_pure 1).2 (Or.inr rfl)))
+
+theorem four_nonvacuous : ∃ x y, four.act x ∧ four.act y ∧
+    ¬ PE four x ∧ ¬ PE four y ∧ x ≠ y := by
+  refine ⟨2, 3, True.intro, True.intro, ?_, ?_, by decide⟩
+  · intro h
+    rcases (four_pure 2).1 h with h | h
+    · exact (by decide : (2 : Fin 4) ≠ 0) h
+    · exact (by decide : (2 : Fin 4) ≠ 1) h
+  · intro h
+    rcases (four_pure 3).1 h with h | h
+    · exact (by decide : (3 : Fin 4) ≠ 0) h
+    · exact (by decide : (3 : Fin 4) ≠ 1) h
+
+theorem four_modes_comp : Pcomp four := by
+  intro x y hx hy nx ny hn
+  exact profiles_imply_modes four x y (four_comp x y hx hy nx ny hn)
+
+theorem comp_not_unique : PstarComp four ∧ Pcomp four ∧ ¬ Unique four ∧
+    ¬ Pstar four ∧ ¬ P four :=
+  ⟨four_comp, four_modes_comp, four_not_unique,
+   fun h => four_not_unique ((pstar_split four).1 h).2,
+   fun h => four_not_unique ((modes_split four).1 h).2⟩
+
+-- One pure act and two nonpure acts sharing a profile: P holds but Pstar fails.
+def shared : Profile (Fin 3) where
+  act := fun _ => True
+  diff := fun _ x => x ≠ 0
+  recv := fun _ _ => False
+
+theorem shared_pure (x : Fin 3) : PE shared x ↔ x = 0 := by
+  constructor
+  · intro h
+    classical
+    by_contra hn
+    exact h.2.1 ⟨0, hn⟩
+  · intro h
+    exact ⟨True.intro, fun ⟨_, hd⟩ => hd h, fun ⟨_, hr⟩ => hr⟩
+
+theorem shared_unique : Unique shared := by
+  intro x y hx hy
+  exact ((shared_pure x).1 hx).trans ((shared_pure y).1 hy).symm
+
+theorem shared_p : P shared := by
+  intro x y _ _ hn
+  by_cases hx : x = 0
+  · have hy : y ≠ 0 := fun e => hn (hx.trans e.symm)
+    exact Or.inl (Or.inr ⟨0, hy⟩)
+  · exact Or.inl (Or.inl ⟨0, hx⟩)
+
+theorem shared_not_pstar : ¬ Pstar shared := by
+  intro h
+  obtain ⟨g, hg⟩ := h 1 2 True.intro True.intro (by decide)
+  rcases hg with (hg | hg) | (hg | hg)
+  · exact hg.2 (by decide : (2 : Fin 3) ≠ 0)
+  · exact hg.2 (by decide : (1 : Fin 3) ≠ 0)
+  · exact hg.1
+  · exact hg.1
+
+theorem strict_strength : P shared ∧ Unique shared ∧ ¬ Pstar shared :=
+  ⟨shared_p, shared_unique, shared_not_pstar⟩
+
+-- PSR audit. Facts and grounds are first-order object codes in this proxy.
+def S0 {A : Type} (m : Profile A) (Dn : A → A → A → Prop) : Prop :=
+  ∀ x y, m.act x → m.act y → x ≠ y → ∃ f, Dn f x y
+
+def S1 {A : Type} (Dn : A → A → A → Prop) (Gd : A → A → Prop) : Prop :=
+  ∀ f x y, Dn f x y → ∃ g, Gd g f
+
+def S2 {A : Type} (m : Profile A) (Dn : A → A → A → Prop) (Gd : A → A → Prop) : Prop :=
+  ∀ x y f g, m.act x → m.act y → Dn f x y → Gd g f → Separates m g x y
+
+theorem psr_with_bridge {A : Type} (m : Profile A) (Dn : A → A → A → Prop)
+    (Gd : A → A → Prop) (h0 : S0 m Dn) (h1 : S1 Dn Gd) (h2 : S2 m Dn Gd) : Pstar m := by
+  intro x y hx hy hn
+  obtain ⟨f, hf⟩ := h0 x y hx hy hn
+  obtain ⟨g, hg⟩ := h1 f x y hf
+  exact ⟨g, h2 x y f g hx hy hf hg⟩
+
+-- Dedicated fact/ground codes, disjoint from the two act codes.
+-- Both ordered pairs of distinct acts receive facts and grounds.
+def psrModel : Profile (Fin 6) where
+  act := fun x => x = 0 ∨ x = 1
+  diff := fun _ _ => False
+  recv := fun _ _ => False
+
+def dn (f x y : Fin 6) : Prop :=
+  (f = 2 ∧ x = 0 ∧ y = 1) ∨ (f = 3 ∧ x = 1 ∧ y = 0)
+
+def gd (g f : Fin 6) : Prop := (g = 4 ∧ f = 2) ∨ (g = 5 ∧ f = 3)
+
+theorem psr_s0 : S0 psrModel dn := by
+  intro x y hx hy hn
+  rcases hx with hx | hx <;> rcases hy with hy | hy
+  · exact (hn (hx.trans hy.symm)).elim
+  · exact ⟨2, Or.inl ⟨rfl, hx, hy⟩⟩
+  · exact ⟨3, Or.inr ⟨rfl, hx, hy⟩⟩
+  · exact (hn (hx.trans hy.symm)).elim
+
+theorem psr_s1 : S1 dn gd := by
+  intro f x y hf
+  rcases hf with hf | hf
+  · exact ⟨4, Or.inl ⟨rfl, hf.1⟩⟩
+  · exact ⟨5, Or.inr ⟨rfl, hf.1⟩⟩
+
+theorem psr_pure_zero : PE psrModel 0 :=
+  ⟨Or.inl rfl, fun ⟨_, h⟩ => h, fun ⟨_, h⟩ => h⟩
+
+theorem psr_pure_one : PE psrModel 1 :=
+  ⟨Or.inr rfl, fun ⟨_, h⟩ => h, fun ⟨_, h⟩ => h⟩
+
+theorem psr_not_unique : ¬ Unique psrModel := by
+  intro h
+  exact (by decide : (0 : Fin 6) ≠ 1) (h 0 1 psr_pure_zero psr_pure_one)
+
+theorem psr_not_pstar : ¬ Pstar psrModel :=
+  fun h => psr_not_unique ((pstar_split psrModel).1 h).2
+
+theorem psr_not_s2 : ¬ S2 psrModel dn gd :=
+  fun h => psr_not_pstar (psr_with_bridge psrModel dn gd psr_s0 psr_s1 h)
+
+theorem psr_countermodel : S0 psrModel dn ∧ S1 dn gd ∧ ¬ S2 psrModel dn gd ∧
+    ¬ Pstar psrModel ∧ ¬ Unique psrModel :=
+  ⟨psr_s0, psr_s1, psr_not_s2, psr_not_pstar, psr_not_unique⟩
+
+-- A positive model: one pure act, the other two genuinely separated.
+def positive : Profile (Fin 3) where
+  act := fun _ => True
+  diff := fun d x => d = x ∧ x ≠ 0
+  recv := fun _ _ => False
+
+theorem positive_pstar : Pstar positive := by
+  intro x y _ _ hn
+  by_cases hx : x = 0
+  · have hy : y ≠ 0 := fun e => hn (hx.trans e.symm)
+    exact ⟨y, Or.inl (Or.inr ⟨⟨rfl, hy⟩, fun h => hn h.1.symm⟩)⟩
+  · exact ⟨x, Or.inl (Or.inl ⟨⟨rfl, hx⟩, fun h => hn h.1⟩)⟩
+
+theorem positive_pure : PE positive 0 :=
+  ⟨True.intro, fun ⟨_, h⟩ => h.2 rfl, fun ⟨_, h⟩ => h⟩
+
+theorem positive_unique : Unique positive := ((pstar_split positive).1 positive_pstar).2
+
+theorem relative_independence :
+    (∃ (A : Type) (m : Profile A), PstarComp m ∧ (∃ x, PE m x) ∧ Unique m) ∧
+    (∃ (A : Type) (m : Profile A), PstarComp m ∧ (∃ x, PE m x) ∧ ¬ Unique m) := by
+  exact ⟨⟨Fin 3, positive, ((pstar_split positive).1 positive_pstar).1,
+      ⟨0, positive_pure⟩, positive_unique⟩,
+    ⟨Fin 4, four, four_comp, ⟨0, (four_pure 0).2 (Or.inl rfl)⟩, four_not_unique⟩⟩
+
+-- Supposita and acts are separate sorts. A common act does not entail
+-- identity of supposita without injectivity of the act assignment.
+def actOf : Bool → Unit := fun _ => ()
+
+theorem shared_act_distinct_supposita :
+    (∀ s t : Bool, actOf s = actOf t) ∧ (∃ s t : Bool, s ≠ t ∧ actOf s = actOf t) :=
+  ⟨fun _ _ => rfl, ⟨false, true, by decide, rfl⟩⟩
+
+theorem act_identity_with_injectivity {S A : Type} (f : S → A)
+    (h : Function.Injective f) : ∀ s t, f s = f t → s = t :=
+  fun _ _ he => h he
+
+-- Standalone finite, well-founded dependence graph with two roots.
+def R (x y : Fin 3) : Prop := x ≠ 2 ∧ y = 2
+
+def Root (x : Fin 3) : Prop := ¬ ∃ y, R y x
+
+theorem finite_wf : WellFounded R := by
+  constructor
+  intro x
+  apply Acc.intro
+  intro y hy
+  apply Acc.intro
+  intro z hz
+  exact (hy.1 hz.2).elim
+
+theorem finite_irrefl : ∀ x, ¬ R x x := fun _ h => h.1 h.2
+
+theorem finite_trans : ∀ x y z, R x y → R y z → R x z :=
+  fun _ _ _ hxy hyz => (hyz.1 hxy.2).elim
+
+theorem finite_root (x : Fin 3) : Root x ↔ x ≠ 2 := by
+  constructor
+  · intro h he
+    exact h ⟨0, by decide, he⟩
+  · intro h he
+    obtain ⟨y, hy⟩ := he
+    exact h hy.2
+
+theorem finite_coverage : ∀ x, ∃ y, Root y ∧ (y = x ∨ R y x) := by
+  intro x
+  by_cases h : x = 2
+  · exact ⟨0, (finite_root 0).2 (by decide), Or.inr ⟨by decide, h⟩⟩
+  · exact ⟨x, (finite_root x).2 h, Or.inl rfl⟩
+
+def rooted : Profile (Fin 3) where
+  act := fun _ => True
+  diff := fun _ x => x = 2
+  recv := fun _ _ => False
+
+theorem rooted_pe (x : Fin 3) : PE rooted x ↔ x ≠ 2 := by
+  constructor
+  · intro h he
+    exact h.2.1 ⟨0, he⟩
+  · intro h
+    exact ⟨True.intro, fun ⟨_, hd⟩ => h hd, fun ⟨_, hr⟩ => hr⟩
+
+theorem rooted_comp : PstarComp rooted := by
+  classical
+  intro x y _ _ hx hy hn
+  have ex : x = 2 := by
+    by_contra h
+    exact hx ((rooted_pe x).2 h)
+  have ey : y = 2 := by
+    by_contra h
+    exact hy ((rooted_pe y).2 h)
+  exact (hn (ex.trans ey.symm)).elim
+
+theorem rooted_not_unique : ¬ Unique rooted := by
+  intro h
+  exact (by decide : (0 : Fin 3) ≠ 1)
+    (h 0 1 ((rooted_pe 0).2 (by decide)) ((rooted_pe 1).2 (by decide)))
+
+theorem wellfounded_plurality : WellFounded R ∧ (∀ x, ¬ R x x) ∧
+    (∀ x y z, R x y → R y z → R x z) ∧
+    (∀ x, ∃ y, Root y ∧ (y = x ∨ R y x)) ∧
+    (∀ x, PE rooted x ↔ Root x) ∧ (∃ x, PE rooted x) ∧
+    PstarComp rooted ∧ ¬ Unique rooted :=
+  ⟨finite_wf, finite_irrefl, finite_trans, finite_coverage,
+    fun x => (rooted_pe x).trans (finite_root x).symm,
+    ⟨0, (rooted_pe 0).2 (by decide)⟩, rooted_comp, rooted_not_unique⟩
+
+end OIT.GeneralIndividuationAudit
+
+/-!
+Phase III: two comparative case-study specifications.
+Aquinas, De ente et essentia IV: the existing general individuation
+reconstructions are reused. Hegel, Science of Logic, Doctrine of Essence,
+Ground: the second study tests an explicitly hypothetical relational
+reading of reciprocal grounding versus progression, NOT a translation
+of dialectical logic or a refutation of Hegel's philosophy.
+Concrete baseline witnesses have fixed finite domains. General
+conditional claims below are polymorphic in the object domain.
+-/
+namespace OIT.ComparativeMetaphysics
+
+open OIT.UnifiedFramework (Baseline Cell Open)
+open OIT.BaselineSensitivity (Support Restricted Minimal minimal_countermodels)
+open OIT.GeneralIndividuationAudit
+
+-- The Thomistic target and general bridge are evaluated on all
+-- profile structures on this fixed four-element domain.
+def positiveFour : Profile (Fin 4) where
+  act := fun _ => True
+  diff := fun d x => d = x ∧ x ≠ 0
+  recv := fun _ _ => False
+
+theorem positive_four_pure : PE positiveFour 0 :=
+  ⟨True.intro, fun ⟨_, h⟩ => h.2 rfl, fun ⟨_, h⟩ => h⟩
+
+theorem positive_four_general : Pstar positiveFour := by
+  intro x y _ _ hn
+  by_cases hx : x = 0
+  · have hy : y ≠ 0 := fun e => hn (hx.trans e.symm)
+    exact ⟨y, Or.inl (Or.inr ⟨⟨rfl, hy⟩, fun h => hn h.1.symm⟩)⟩
+  · exact ⟨x, Or.inl (Or.inl ⟨⟨rfl, hx⟩, fun h => hn h.1⟩)⟩
+
+def ThomasBase (m : Profile (Fin 4)) : Prop :=
+  PstarComp m ∧ ∃ x, PE m x
+
+theorem thomas_positive_base : ThomasBase positiveFour :=
+  ⟨((pstar_split positiveFour).mp positive_four_general).1,
+    ⟨0, positive_four_pure⟩⟩
+
+theorem thomas_negative_base : ThomasBase four :=
+  ⟨four_comp, ⟨0, (four_pure 0).mpr (Or.inl rfl)⟩⟩
+
+def thomas : Baseline Unit Unit (Profile (Fin 4)) where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ => ThomasBase
+  live := fun _ _ => ⟨positiveFour, thomas_positive_base⟩
+
+def thomasBridge (_ : Unit) (m : Profile (Fin 4)) : Prop := Pstar m
+def thomasTarget (m : Profile (Fin 4)) : Prop := Unique m
+
+theorem thomas_cell (m : Profile (Fin 4)) :
+    Cell thomas () m ↔ ThomasBase m := by
+  constructor
+  · rintro ⟨_, _, _, h⟩
+    exact h
+  · intro h
+    exact ⟨(), True.intro, fun _ _ => Iff.rfl, h⟩
+
+theorem thomas_open : Open thomas () thomasTarget :=
+  ⟨True.intro,
+    ⟨positiveFour, (thomas_cell _).mpr thomas_positive_base,
+      ((pstar_split positiveFour).mp positive_four_general).2⟩,
+    ⟨four, (thomas_cell _).mpr thomas_negative_base, four_not_unique⟩⟩
+
+theorem thomas_bridge_support :
+    Support thomas () thomasBridge {()} thomasTarget := by
+  refine ⟨True.intro, ⟨positiveFour, (thomas_cell _).mpr thomas_positive_base, ?_⟩, ?_⟩
+  · intro _ _
+    exact positive_four_general
+  · intro m h
+    exact ((pstar_split m).mp (h.2 () (by decide))).2
+
+theorem thomas_bridge_exact {A : Type} (m : Profile A) (h : PstarComp m) :
+    Pstar m ↔ Unique m :=
+  ⟨fun hp => ((pstar_split m).mp hp).2,
+    fun hu => (pstar_split m).mpr ⟨h, hu⟩⟩
+
+theorem thomas_empty_not_support :
+    ¬ Support thomas () thomasBridge ∅ thomasTarget := by
+  intro h
+  exact four_not_unique (h.2.2 four
+    ((OIT.BaselineSensitivity.empty_restriction thomas () thomasBridge four).mpr
+      ((thomas_cell four).mpr thomas_negative_base)))
+
+theorem thomas_minimal :
+    Minimal thomas () thomasBridge {()} thomasTarget := by
+  classical
+  refine ⟨thomas_bridge_support, ?_⟩
+  intro t ht hs
+  have hc := Finset.card_lt_card ht
+  have hz : t.card = 0 := by simpa using hc
+  have he := Finset.card_eq_zero.mp hz
+  subst t
+  exact thomas_empty_not_support hs
+
+-- Hegel-inspired interpretation audit. Step and Ground are DISTINCT
+-- relations. Identifying developmental order with ontological ground
+-- in either direction is a declared bridge, not a historical premise.
+def Forward {A : Type} (S G : A → A → Prop) : Prop :=
+  ∀ x y, S x y → G x y
+def Backward {A : Type} (S G : A → A → Prop) : Prop :=
+  ∀ x y, S x y → G y x
+def Reciprocal {A : Type} (G : A → A → Prop) : Prop :=
+  ∃ x y, x ≠ y ∧ G x y ∧ G y x
+def Asymmetric {A : Type} (G : A → A → Prop) : Prop :=
+  ∀ x y, G x y → ¬ G y x
+
+theorem two_bridges_force_reciprocity {A : Type} (S G : A → A → Prop)
+    (hs : ∃ x y, x ≠ y ∧ S x y)
+    (hf : Forward S G) (hb : Backward S G) : Reciprocal G := by
+  obtain ⟨x, y, hne, hxy⟩ := hs
+  exact ⟨x, y, hne, hf x y hxy, hb x y hxy⟩
+
+theorem asymmetry_blocks_reciprocity {A : Type} (G : A → A → Prop)
+    (ha : Asymmetric G) : ¬ Reciprocal G := by
+  rintro ⟨x, y, _, h, k⟩
+  exact ha x y h k
+
+theorem interpretation_incompatibility {A : Type} (S G : A → A → Prop)
+    (hs : ∃ x y, x ≠ y ∧ S x y)
+    (hf : Forward S G) (hb : Backward S G) (ha : Asymmetric G) : False :=
+  asymmetry_blocks_reciprocity G ha (two_bridges_force_reciprocity S G hs hf hb)
+
+def step (x y : Bool) : Prop := x = false ∧ y = true
+def reverseStep (x y : Bool) : Prop := step y x
+def cycle (x y : Bool) : Prop := step x y ∨ step y x
+
+theorem step_witness : ∃ x y, x ≠ y ∧ step x y :=
+  ⟨false, true, by decide, rfl, rfl⟩
+
+theorem step_asymmetric : Asymmetric step := by
+  intro x y h k
+  exact (by decide : (false : Bool) ≠ true) (h.1.symm.trans k.2)
+
+theorem reverse_asymmetric : Asymmetric reverseStep := by
+  intro x y h k
+  exact step_asymmetric y x h k
+
+theorem cycle_forward : Forward step cycle := fun _ _ h => Or.inl h
+theorem cycle_backward : Backward step cycle := fun _ _ h => Or.inr h
+
+def hegel (strict : Bool) : Baseline Unit Unit (Bool → Bool → Prop) where
+  admit := fun _ => True
+  evidence := fun _ _ => True
+  active := fun _ => True
+  models := fun _ G => strict = false ∨ Asymmetric G
+  live := fun _ _ => ⟨step, Or.inr step_asymmetric⟩
+
+def hegelBridge (a : Bool) (G : Bool → Bool → Prop) : Prop :=
+  if a then Forward step G else Backward step G
+
+def hegelTarget (G : Bool → Bool → Prop) : Prop := Reciprocal G
+
+theorem hegel_cell (strict : Bool) (G : Bool → Bool → Prop) :
+    Cell (hegel strict) () G ↔ strict = false ∨ Asymmetric G := by
+  constructor
+  · rintro ⟨_, _, _, h⟩
+    exact h
+  · intro h
+    exact ⟨(), True.intro, fun _ _ => Iff.rfl, h⟩
+
+theorem hegel_open : Open (hegel false) () hegelTarget :=
+  ⟨True.intro,
+    ⟨cycle, (hegel_cell false _).mpr (Or.inl rfl),
+      two_bridges_force_reciprocity step cycle step_witness cycle_forward cycle_backward⟩,
+    ⟨step, (hegel_cell false _).mpr (Or.inl rfl),
+      asymmetry_blocks_reciprocity step step_asymmetric⟩⟩
+
+theorem hegel_joint_support :
+    Support (hegel false) () hegelBridge {true, false} hegelTarget := by
+  refine ⟨True.intro, ⟨cycle, (hegel_cell false _).mpr (Or.inl rfl), ?_⟩, ?_⟩
+  · intro a _
+    cases a
+    · exact cycle_backward
+    · exact cycle_forward
+  · intro G h
+    exact two_bridges_force_reciprocity step G step_witness
+      (h.2 true (by decide)) (h.2 false (by decide))
+
+theorem hegel_forward_not_enough :
+    ¬ Support (hegel false) () hegelBridge {true} hegelTarget := by
+  intro h
+  have hw : Restricted (hegel false) () hegelBridge {true} step := by
+    refine ⟨(hegel_cell false _).mpr (Or.inl rfl), ?_⟩
+    intro a ha
+    have he := Finset.mem_singleton.mp ha
+    subst a
+    exact fun _ _ h => h
+  exact asymmetry_blocks_reciprocity step step_asymmetric (h.2.2 _ hw)
+
+theorem hegel_backward_not_enough :
+    ¬ Support (hegel false) () hegelBridge {false} hegelTarget := by
+  intro h
+  have hw : Restricted (hegel false) () hegelBridge {false} reverseStep := by
+    refine ⟨(hegel_cell false _).mpr (Or.inl rfl), ?_⟩
+    intro a ha
+    have he := Finset.mem_singleton.mp ha
+    subst a
+    exact fun _ _ h => h
+  exact asymmetry_blocks_reciprocity reverseStep reverse_asymmetric (h.2.2 _ hw)
+
+theorem hegel_strict_negative :
+    OIT.UnifiedFramework.Positive (hegel true) () (fun G => ¬ hegelTarget G) := by
+  refine ⟨True.intro, ?_⟩
+  intro G h
+  rcases (hegel_cell true G).mp h with h | h
+  · exact False.elim ((by decide : (true : Bool) ≠ false) h)
+  · exact asymmetry_blocks_reciprocity G h
+
+theorem hegel_strict_joint_inconsistent :
+    ¬ ∃ G, Restricted (hegel true) () hegelBridge {true, false} G := by
+  rintro ⟨G, h⟩
+  have hp := two_bridges_force_reciprocity step G step_witness
+    (h.2 true (by decide)) (h.2 false (by decide))
+  exact hegel_strict_negative.2 G h.1 hp
+
+theorem hegel_strict_not_support :
+    ¬ Support (hegel true) () hegelBridge {true, false} hegelTarget :=
+  fun h => hegel_strict_joint_inconsistent h.2.1
+
+-- Comparative signature: a general individuation bridge decides the
+-- Thomistic proxy; the two Hegel-inspired bridges jointly decide the
+-- reciprocal-ground proxy but become inconsistent on a strict base.
+theorem comparative_signature :
+    Open thomas () thomasTarget ∧
+    Minimal thomas () thomasBridge {()} thomasTarget ∧
+    Open (hegel false) () hegelTarget ∧
+    Support (hegel false) () hegelBridge {true, false} hegelTarget ∧
+    ¬ Support (hegel false) () hegelBridge {true} hegelTarget ∧
+    ¬ Support (hegel false) () hegelBridge {false} hegelTarget ∧
+    ¬ Support (hegel true) () hegelBridge {true, false} hegelTarget :=
+  ⟨thomas_open, thomas_minimal, hegel_open, hegel_joint_support,
+    hegel_forward_not_enough, hegel_backward_not_enough, hegel_strict_not_support⟩
+
+end OIT.ComparativeMetaphysics
+
+
+
+
+
+
+/-!
+Phase IV: controlled comparison with a fixed-reconstruction consequence report.
+This is NOT an implementation or impossibility theorem for Computational
+Hermeneutics (CH). CH can enrich its inputs and reproduce the OIT report.
+We isolate the exact information lost when a report factors only through
+the individually admitted model classes and the target.
+The Thomistic proxy is inherited, not a new historical reconstruction.
+-/
+namespace OIT.ComputationalHermeneuticsComparison
+
+open OIT.UnifiedFramework
+open OIT.GeneralIndividuationAudit
+open OIT.ComparativeMetaphysics
+
+abbrev World := Profile (Fin 4)
+
+-- false = thin reconstruction; true = thick reconstruction.
+def Reconstruction (c : Bool) (m : World) : Prop :=
+  ThomasBase m ∧ (c = true → Pstar m)
+
+def Target (m : World) : Prop := Unique m
+
+theorem common_positive (c : Bool) : Reconstruction c positiveFour :=
+  ⟨thomas_positive_base, fun _ => positive_four_general⟩
+
+theorem thin_negative : Reconstruction false four :=
+  ⟨thomas_negative_base, fun h => False.elim ((by decide : (false : Bool) ≠ true) h)⟩
+
+theorem positive_target : Target positiveFour :=
+  ((pstar_split positiveFour).mp positive_four_general).2
+
+theorem negative_target : ¬ Target four := four_not_unique
+
+theorem thick_entails (m : World) (h : Reconstruction true m) : Target m :=
+  ((pstar_split m).mp (h.2 rfl)).2
+
+-- Only the availability of the distinguishing observation changes.
+def audit (fine : Bool) : Baseline Bool Unit World where
+  admit := fun _ => True
+  evidence := fun _ c => c = true
+  active := fun _ => fine = true
+  models := Reconstruction
+  live := fun c _ => ⟨positiveFour, common_positive c⟩
+
+theorem same_admission (c : Bool) :
+    (audit false).admit c ↔ (audit true).admit c := Iff.rfl
+
+theorem same_models (c : Bool) (m : World) :
+    (audit false).models c m ↔ (audit true).models c m := Iff.rfl
+
+theorem coarse_cell_exact (c : Bool) (m : World) :
+    Cell (audit false) c m ↔ ThomasBase m := by
+  constructor
+  · rintro ⟨d, _, _, hm⟩
+    exact hm.1
+  · intro hm
+    refine ⟨false, True.intro, ?_, ⟨hm, ?_⟩⟩
+    · intro i hi
+      exact False.elim ((by decide : (false : Bool) ≠ true) hi)
+    · intro h
+      exact False.elim ((by decide : (false : Bool) ≠ true) h)
+
+theorem fine_cell_exact (c : Bool) (m : World) :
+    Cell (audit true) c m ↔ Reconstruction c m := by
+  constructor
+  · rintro ⟨d, _, he, hm⟩
+    have h := he () rfl
+    change (c = true ↔ d = true) at h
+    have hd : c = d := by
+      cases c <;> cases d <;> simp_all
+    cases hd
+    exact hm
+  · intro hm
+    exact own_model_in_cell (audit true) c m True.intro hm
+
+-- A conventional fixed-reconstruction report: two-sided consequence.
+def DirectPositive (b : Baseline Bool Unit World) (c : Bool) (q : World → Prop) : Prop :=
+  ∀ m, b.models c m → q m
+
+theorem direct_invariant (c : Bool) (q : World → Prop) :
+    DirectPositive (audit false) c q ↔ DirectPositive (audit true) c q := Iff.rfl
+
+theorem direct_thin_open (fine : Bool) :
+    ¬ DirectPositive (audit fine) false Target ∧
+    ¬ DirectPositive (audit fine) false (fun m => ¬ Target m) :=
+  ⟨fun h => negative_target (h four thin_negative),
+    fun h => h positiveFour (common_positive false) positive_target⟩
+
+theorem direct_thick_positive (fine : Bool) :
+    DirectPositive (audit fine) true Target := thick_entails
+
+theorem coarse_all_open (c : Bool) : Open (audit false) c Target :=
+  ⟨True.intro,
+    ⟨positiveFour, (coarse_cell_exact c _).mpr thomas_positive_base, positive_target⟩,
+    ⟨four, (coarse_cell_exact c _).mpr thomas_negative_base, negative_target⟩⟩
+
+theorem coarse_bilateral :
+    ¬ Possible (audit false) Target ∧
+    ¬ Possible (audit false) (fun m => ¬ Target m) :=
+  (bilateral_exact (audit false) Target).mpr (fun c _ => coarse_all_open c)
+
+theorem fine_thin_open : Open (audit true) false Target :=
+  ⟨True.intro,
+    ⟨positiveFour, (fine_cell_exact false _).mpr (common_positive false), positive_target⟩,
+    ⟨four, (fine_cell_exact false _).mpr thin_negative, negative_target⟩⟩
+
+theorem fine_thick_positive : Positive (audit true) true Target :=
+  ⟨True.intro, fun m hm => thick_entails m ((fine_cell_exact true m).mp hm)⟩
+
+theorem fine_possible : Possible (audit true) Target :=
+  ⟨true, fine_thick_positive⟩
+
+theorem fine_no_negative : ¬ Possible (audit true) (fun m => ¬ Target m) := by
+  rintro ⟨c, _, h⟩
+  exact h positiveFour
+    (own_model_in_cell (audit true) c positiveFour True.intro (common_positive c))
+    positive_target
+
+theorem neither_robust (fine : Bool) :
+    ¬ Robust (audit fine) Target ∧
+    ¬ Robust (audit fine) (fun m => ¬ Target m) := by
+  constructor
+  · intro h
+    exact negative_target ((h.2 false True.intro).2 four
+      (own_model_in_cell (audit fine) false four True.intro thin_negative))
+  · intro h
+    exact (h.2 false True.intro).2 positiveFour
+      (own_model_in_cell (audit fine) false positiveFour True.intro (common_positive false))
+      positive_target
+
+theorem robust_unchanged (q : World → Prop) :
+    Robust (audit false) q ↔ Robust (audit true) q :=
+  robust_partition_invariant _ _ q same_admission same_models
+
+-- Stronger than the invariance of the yes/no consequence table:
+-- any report whose ONLY inputs are admission, full individual model
+-- classes and target cannot recover partition-sensitive possibility.
+def FixedInputReport (r : (Bool → Prop) → (Bool → World → Prop) →
+    (World → Prop) → Prop) (b : Baseline Bool Unit World) : Prop :=
+  r b.admit b.models Target
+
+theorem no_fixed_input_report
+    (r : (Bool → Prop) → (Bool → World → Prop) → (World → Prop) → Prop) :
+    ¬ (∀ fine : Bool, FixedInputReport r (audit fine) ↔ Possible (audit fine) Target) := by
+  intro h
+  have hf := (h true).mpr fine_possible
+  have hc : FixedInputReport r (audit false) := hf
+  exact coarse_bilateral.1 ((h false).mp hc)
+
+-- Positive control: a report given the observation relation as well
+-- can reproduce possibility exactly. No claim of exclusive capability.
+def EnrichedReport (b : Baseline Bool Unit World) : Prop :=
+  ∃ c, b.admit c ∧ ∀ d, b.admit d →
+    OIT.CentralMetaTheorem.Agree b.evidence b.active c d →
+      ∀ m, b.models d m → Target m
+
+theorem enriched_report_exact (b : Baseline Bool Unit World) :
+    EnrichedReport b ↔ Possible b Target := by
+  constructor
+  · rintro ⟨c, hc, h⟩
+    refine ⟨c, hc, ?_⟩
+    rintro m ⟨d, hd, he, hm⟩
+    exact h d hd he m hm
+  · rintro ⟨c, hc, h⟩
+    exact ⟨c, hc, fun d hd he m hm => h m ⟨d, hd, he, hm⟩⟩
+
+theorem comparative_result :
+    (∀ c q, DirectPositive (audit false) c q ↔ DirectPositive (audit true) c q) ∧
+    (∀ q, Robust (audit false) q ↔ Robust (audit true) q) ∧
+    ¬ Possible (audit false) Target ∧ Possible (audit true) Target :=
+  ⟨direct_invariant, robust_unchanged, coarse_bilateral.1, fine_possible⟩
+
+end OIT.ComputationalHermeneuticsComparison
+
+
+
+/-!
+Phase V: observation selection as a relative hitting-set problem.
+Criterion admission and model classes are fixed throughout.
+An observation distinguishes criteria; it is NOT an additional premise
+on worlds, nor a proof of the observation's epistemic warrant.
+Minimality is relative to a declared observation library and center.
+No general effective test for first-order countermodel existence is assumed.
+-/
+namespace OIT.ObservationSelection
+
+open OIT.UnifiedFramework
+open OIT.CentralMetaTheorem (Agree)
+
+variable {C I W : Type}
+
+def withObs (b : Baseline C I W) (s : Finset I) : Baseline C I W where
+  admit := b.admit
+  evidence := b.evidence
+  active := fun i => i ∈ s
+  models := b.models
+  live := b.live
+
+-- A bad criterion has a genuine countermodel to the target.
+def Bad (b : Baseline C I W) (q : W → Prop) (d : C) : Prop :=
+  b.admit d ∧ ∃ w, b.models d w ∧ ¬ q w
+
+def Distinguishes (b : Baseline C I W) (i : I) (c d : C) : Prop :=
+  ¬ (b.evidence i c ↔ b.evidence i d)
+
+def Hits (b : Baseline C I W) (c : C) (q : W → Prop) (s : Finset I) : Prop :=
+  ∀ d, Bad b q d → ∃ i, i ∈ s ∧ Distinguishes b i c d
+
+theorem positive_iff_hits (b : Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) :
+    Positive (withObs b s) c q ↔ b.admit c ∧ Hits b c q s := by
+  classical
+  constructor
+  · intro hp
+    refine ⟨hp.1, ?_⟩
+    intro d hd
+    obtain ⟨ha, w, hw, hn⟩ := hd
+    by_contra h
+    have he : Agree (withObs b s).evidence (withObs b s).active c d := by
+      intro i hi
+      by_contra hne
+      exact h ⟨i, hi, hne⟩
+    exact hn (hp.2 w ⟨d, ha, he, hw⟩)
+  · rintro ⟨hc, hh⟩
+    refine ⟨hc, ?_⟩
+    rintro w ⟨d, hd, he, hw⟩
+    by_contra hn
+    obtain ⟨i, hi, hne⟩ := hh d ⟨hd, w, hw, hn⟩
+    exact hne (he i hi)
+
+theorem possible_iff_hits (b : Baseline C I W) (q : W → Prop) (s : Finset I) :
+    Possible (withObs b s) q ↔ ∃ c, b.admit c ∧ Hits b c q s := by
+  constructor
+  · rintro ⟨c, hc⟩
+    exact ⟨c, (positive_iff_hits b c q s).mp hc⟩
+  · rintro ⟨c, hc⟩
+    exact ⟨c, (positive_iff_hits b c q s).mpr hc⟩
+
+theorem bad_center_never_positive (b : Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) (h : Bad b q c) : ¬ Positive (withObs b s) c q := by
+  intro hp
+  obtain ⟨i, _, hi⟩ := ((positive_iff_hits b c q s).mp hp).2 c h
+  exact hi Iff.rfl
+
+theorem hits_mono (b : Baseline C I W) (c : C) (q : W → Prop)
+    (s t : Finset I) (hst : s ⊆ t) (h : Hits b c q s) : Hits b c q t := by
+  intro d hd
+  obtain ⟨i, hi, hs⟩ := h d hd
+  exact ⟨i, hst hi, hs⟩
+
+theorem positive_mono (b : Baseline C I W) (c : C) (q : W → Prop)
+    (s t : Finset I) (hst : s ⊆ t) (h : Positive (withObs b s) c q) :
+    Positive (withObs b t) c q := by
+  obtain ⟨hc, hh⟩ := (positive_iff_hits b c q s).mp h
+  exact (positive_iff_hits b c q t).mpr ⟨hc, hits_mono b c q s t hst hh⟩
+
+theorem possible_mono (b : Baseline C I W) (q : W → Prop)
+    (s t : Finset I) (hst : s ⊆ t) (h : Possible (withObs b s) q) :
+    Possible (withObs b t) q := by
+  obtain ⟨c, hc⟩ := h
+  exact ⟨c, positive_mono b c q s t hst hc⟩
+
+theorem robust_invariant (b : Baseline C I W) (q : W → Prop) (s t : Finset I) :
+    Robust (withObs b s) q ↔ Robust (withObs b t) q :=
+  robust_partition_invariant _ _ q (fun _ => Iff.rfl) (fun _ _ => Iff.rfl)
+
+theorem no_obs_exact (b : Baseline C I W) (c : C) (q : W → Prop) :
+    Positive (withObs b ∅) c q ↔ b.admit c ∧ ∀ d, ¬ Bad b q d := by
+  rw [positive_iff_hits]
+  constructor
+  · rintro ⟨hc, hh⟩
+    refine ⟨hc, ?_⟩
+    intro d hd
+    obtain ⟨i, hi, _⟩ := hh d hd
+    exact Finset.not_mem_empty i hi
+  · rintro ⟨hc, hn⟩
+    exact ⟨hc, fun d hd => False.elim (hn d hd)⟩
+
+-- A bad criterion indistinguishable under the ENTIRE declared pool
+-- prevents all subpackages of that pool from licensing the center.
+theorem unresolved_obstruction (b : Baseline C I W) (c d : C) (q : W → Prop)
+    (pool s : Finset I) (hs : s ⊆ pool) (hd : Bad b q d)
+    (he : ∀ i, i ∈ pool → (b.evidence i c ↔ b.evidence i d)) :
+    ¬ Positive (withObs b s) c q := by
+  intro hp
+  obtain ⟨i, hi, hn⟩ := ((positive_iff_hits b c q s).mp hp).2 d hd
+  exact hn (he i (hs hi))
+
+theorem pool_feasibility (b : Baseline C I W) (c : C) (q : W → Prop)
+    (pool : Finset I) :
+    (∃ s : Finset I, s ⊆ pool ∧ Positive (withObs b s) c q) ↔
+      b.admit c ∧ Hits b c q pool := by
+  constructor
+  · rintro ⟨s, hs, hp⟩
+    exact (positive_iff_hits b c q pool).mp (positive_mono b c q s pool hs hp)
+  · intro h
+    exact ⟨pool, fun _ hi => hi, (positive_iff_hits b c q pool).mpr h⟩
+
+def MinimalObs (b : Baseline C I W) (c : C) (q : W → Prop) (s : Finset I) : Prop :=
+  Positive (withObs b s) c q ∧
+    ∀ t : Finset I, t ⊂ s → ¬ Positive (withObs b t) c q
+
+theorem minimal_exists (b : Baseline C I W) (c : C) (q : W → Prop)
+    (pool : Finset I) (h : Positive (withObs b pool) c q) :
+    ∃ s : Finset I, s ⊆ pool ∧ MinimalObs b c q s := by
+  obtain ⟨s, hs, hp, hm⟩ := OIT.BaselineSensitivity.finite_minimal
+    (fun t => Positive (withObs b t) c q) pool h
+  exact ⟨s, hs, hp, hm⟩
+
+-- Every observation in a minimal package has a private bad criterion:
+-- it distinguishes that criterion and no other selected observation does.
+def PrivateWitness (b : Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) (i : I) : Prop :=
+  ∃ d, Bad b q d ∧ Distinguishes b i c d ∧
+    ∀ j, j ∈ s → j ≠ i → (b.evidence j c ↔ b.evidence j d)
+
+theorem minimal_private_exact [DecidableEq I] (b : Baseline C I W)
+    (c : C) (q : W → Prop) (s : Finset I) :
+    MinimalObs b c q s ↔
+      Positive (withObs b s) c q ∧ ∀ i, i ∈ s → PrivateWitness b c q s i := by
+  classical
+  constructor
+  · rintro ⟨hp, hm⟩
+    refine ⟨hp, ?_⟩
+    intro i hi
+    have hn := hm (s.erase i) (Finset.erase_ssubset hi)
+    have hnot : ¬ Hits b c q (s.erase i) :=
+      fun hh => hn ((positive_iff_hits b c q _).mpr ⟨hp.1, hh⟩)
+    have hex : ∃ d, Bad b q d ∧
+        ∀ j, j ∈ s.erase i → (b.evidence j c ↔ b.evidence j d) := by
+      by_contra he
+      apply hnot
+      intro d hd
+      by_contra hh
+      apply he
+      refine ⟨d, hd, ?_⟩
+      intro j hj
+      by_contra hne
+      exact hh ⟨j, hj, hne⟩
+    obtain ⟨d, hd, he⟩ := hex
+    refine ⟨d, hd, ?_, ?_⟩
+    · obtain ⟨j, hj, hs⟩ := ((positive_iff_hits b c q s).mp hp).2 d hd
+      by_cases hji : j = i
+      · subst j
+        exact hs
+      · exact False.elim (hs (he j (Finset.mem_erase.mpr ⟨hji, hj⟩)))
+    · intro j hj hji
+      exact he j (Finset.mem_erase.mpr ⟨hji, hj⟩)
+  · rintro ⟨hp, hw⟩
+    refine ⟨hp, ?_⟩
+    intro t ht hpt
+    have hex : ∃ i, i ∈ s ∧ i ∉ t := by
+      by_contra hn
+      have hst : s ⊆ t := by
+        intro i hi
+        by_contra hni
+        exact hn ⟨i, hi, hni⟩
+      exact (not_lt_of_ge (Finset.card_le_card hst)) (Finset.card_lt_card ht)
+    obtain ⟨i, hi, hni⟩ := hex
+    obtain ⟨d, hd, _, he⟩ := hw i hi
+    obtain ⟨j, hj, hn⟩ := ((positive_iff_hits b c q t).mp hpt).2 d hd
+    exact hn (he j (ht.subset hj) (fun h => hni (h ▸ hj)))
+
+-- A finite, text-independent observation-library example over the
+-- previously checked Thomistic proxy. Observations are stipulated
+-- tests of criterion identity, not historical evidence about Aquinas.
+namespace Example
+
+open OIT.GeneralIndividuationAudit
+open OIT.ComparativeMetaphysics
+
+abbrev W := Profile (Fin 4)
+
+def recon (c : Fin 3) (m : W) : Prop :=
+  ThomasBase m ∧ (c = 0 → Pstar m)
+
+def target (m : W) : Prop := Unique m
+
+def baseline : Baseline (Fin 3) (Fin 3) W where
+  admit := fun _ => True
+  evidence := fun i c => c = i
+  active := fun _ => True
+  models := recon
+  live := fun _ _ => ⟨positiveFour, thomas_positive_base, fun _ => positive_four_general⟩
+
+theorem bad_exact (d : Fin 3) : Bad baseline target d ↔ d ≠ 0 := by
+  constructor
+  · rintro ⟨_, m, hm, hn⟩ h
+    exact hn ((pstar_split m).mp (hm.2 h)).2
+  · intro h
+    exact ⟨True.intro, four, ⟨thomas_negative_base, fun h0 => False.elim (h h0)⟩,
+      four_not_unique⟩
+
+theorem distinguishes_exact (i d : Fin 3) (hd : d ≠ 0) :
+    Distinguishes baseline i 0 d ↔ i = 0 ∨ i = d := by
+  change (¬ ((0 : Fin 3) = i ↔ d = i)) ↔ i = 0 ∨ i = d
+  constructor
+  · intro h
+    by_contra hn
+    apply h
+    constructor
+    · intro he
+      exact False.elim (hn (Or.inl he.symm))
+    · intro he
+      exact False.elim (hn (Or.inr he.symm))
+  · rintro (h | h)
+    · subst i
+      exact fun he => hd (he.mp rfl)
+    · subst i
+      exact fun he => hd (he.mpr rfl).symm
+
+theorem center_exact (s : Finset (Fin 3)) :
+    Positive (withObs baseline s) 0 target ↔
+      (0 : Fin 3) ∈ s ∨ ((1 : Fin 3) ∈ s ∧ (2 : Fin 3) ∈ s) := by
+  classical
+  constructor
+  · intro hp
+    by_cases h0 : (0 : Fin 3) ∈ s
+    · exact Or.inl h0
+    · apply Or.inr
+      have hh := ((positive_iff_hits baseline 0 target s).mp hp).2
+      have one : (1 : Fin 3) ≠ 0 := by decide
+      have two : (2 : Fin 3) ≠ 0 := by decide
+      obtain ⟨i, hi, he⟩ := hh 1 ((bad_exact 1).mpr one)
+      obtain ⟨j, hj, hf⟩ := hh 2 ((bad_exact 2).mpr two)
+      rcases (distinguishes_exact i 1 one).mp he with h | h
+      · exact False.elim (h0 (h ▸ hi))
+      · rcases (distinguishes_exact j 2 two).mp hf with k | k
+        · exact False.elim (h0 (k ▸ hj))
+        · exact ⟨h ▸ hi, k ▸ hj⟩
+  · intro h
+    refine (positive_iff_hits baseline 0 target s).mpr ⟨True.intro, ?_⟩
+    intro d hd
+    have hn := (bad_exact d).mp hd
+    rcases h with h0 | ⟨h1, h2⟩
+    · exact ⟨0, h0, (distinguishes_exact 0 d hn).mpr (Or.inl rfl)⟩
+    · have hall : d = 0 ∨ d = 1 ∨ d = 2 := by
+        fin_cases d <;> decide
+      rcases hall with h | h | h
+      · exact False.elim (hn h)
+      · subst d
+        exact ⟨1, h1, (distinguishes_exact 1 1 hn).mpr (Or.inr rfl)⟩
+      · subst d
+        exact ⟨2, h2, (distinguishes_exact 2 2 hn).mpr (Or.inr rfl)⟩
+
+theorem possible_exact (s : Finset (Fin 3)) :
+    Possible (withObs baseline s) target ↔
+      (0 : Fin 3) ∈ s ∨ ((1 : Fin 3) ∈ s ∧ (2 : Fin 3) ∈ s) := by
+  constructor
+  · rintro ⟨c, hc⟩
+    by_cases h : c = 0
+    · subst c
+      exact (center_exact s).mp hc
+    · exact False.elim (bad_center_never_positive baseline c target s ((bad_exact c).mpr h) hc)
+  · intro h
+    exact ⟨0, (center_exact s).mpr h⟩
+
+theorem singleton_minimal :
+    MinimalObs baseline 0 target ({0} : Finset (Fin 3)) := by
+  refine (minimal_private_exact baseline 0 target _).mpr ⟨?_, ?_⟩
+  · exact (center_exact _).mpr (Or.inl (by decide))
+  · intro i hi
+    have h := Finset.mem_singleton.mp hi
+    subst i
+    refine ⟨1, (bad_exact 1).mpr (by decide),
+      (distinguishes_exact 0 1 (by decide)).mpr (Or.inl rfl), ?_⟩
+    intro j hj hn
+    exact False.elim (hn (Finset.mem_singleton.mp hj))
+
+theorem pair_minimal :
+    MinimalObs baseline 0 target ({1, 2} : Finset (Fin 3)) := by
+  refine (minimal_private_exact baseline 0 target _).mpr ⟨?_, ?_⟩
+  · exact (center_exact _).mpr (Or.inr ⟨by decide, by decide⟩)
+  · intro i hi
+    have hi0 : i ≠ 0 := by
+      intro h
+      subst i
+      exact (by decide : (0 : Fin 3) ∉ ({1, 2} : Finset (Fin 3))) hi
+    refine ⟨i, (bad_exact i).mpr hi0,
+      (distinguishes_exact i i hi0).mpr (Or.inr rfl), ?_⟩
+    intro j hj hji
+    have hj0 : j ≠ 0 := by
+      intro h
+      subst j
+      exact (by decide : (0 : Fin 3) ∉ ({1, 2} : Finset (Fin 3))) hj
+    change ((0 : Fin 3) = j ↔ i = j)
+    exact ⟨fun h => False.elim (hj0 h.symm), fun h => False.elim (hji h.symm)⟩
+
+theorem different_cardinalities :
+    MinimalObs baseline 0 target ({0} : Finset (Fin 3)) ∧
+    MinimalObs baseline 0 target ({1, 2} : Finset (Fin 3)) ∧
+    ({0} : Finset (Fin 3)).card < ({1, 2} : Finset (Fin 3)).card :=
+  ⟨singleton_minimal, pair_minimal, by decide⟩
+
+end Example
+end OIT.ObservationSelection
+
+#print axioms OIT.ObservationSelection.positive_iff_hits
+#print axioms OIT.ObservationSelection.possible_iff_hits
+#print axioms OIT.ObservationSelection.bad_center_never_positive
+#print axioms OIT.ObservationSelection.hits_mono
+#print axioms OIT.ObservationSelection.positive_mono
+#print axioms OIT.ObservationSelection.possible_mono
+#print axioms OIT.ObservationSelection.robust_invariant
+#print axioms OIT.ObservationSelection.no_obs_exact
+#print axioms OIT.ObservationSelection.unresolved_obstruction
+#print axioms OIT.ObservationSelection.pool_feasibility
+#print axioms OIT.ObservationSelection.minimal_exists
+#print axioms OIT.ObservationSelection.minimal_private_exact
+#print axioms OIT.ObservationSelection.Example.bad_exact
+#print axioms OIT.ObservationSelection.Example.distinguishes_exact
+#print axioms OIT.ObservationSelection.Example.center_exact
+#print axioms OIT.ObservationSelection.Example.possible_exact
+#print axioms OIT.ObservationSelection.Example.singleton_minimal
+#print axioms OIT.ObservationSelection.Example.pair_minimal
+#print axioms OIT.ObservationSelection.Example.different_cardinalities
+#eval Lean.versionString
