@@ -24,7 +24,20 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p "$RUNNER_TEMP/ladr"
-          curl --fail --location --retry 3 https://www.cs.unm.edu/~mccune/mace4/download/LADR-2009-11A.tar.gz -o "$RUNNER_TEMP/ladr.tar.gz"
+          expected="c32bed5807000c0b7161c276e50d9ca0af0cb248df2c1affb2f6fc02471b51d0"
+          downloaded=0
+          for url in \
+            https://distfiles-cdn.gentoo.org/distfiles/56/LADR-2009-11A.tar.gz \
+            https://ftp.lysator.liu.se/gentoo/distfiles/56/LADR-2009-11A.tar.gz \
+            https://www.cs.unm.edu/~mccune/mace4/download/LADR-2009-11A.tar.gz; do
+            if curl --fail --location --connect-timeout 15 --max-time 90 "$url" -o "$RUNNER_TEMP/ladr.tar.gz" &&
+              printf '%s  %s\n' "$expected" "$RUNNER_TEMP/ladr.tar.gz" | sha256sum -c -; then
+              echo "Verified LADR download: $url"
+              downloaded=1
+              break
+            fi
+          done
+          test "$downloaded" = 1
           tar -xzf "$RUNNER_TEMP/ladr.tar.gz" -C "$RUNNER_TEMP/ladr" --strip-components=1
           cd "$RUNNER_TEMP/ladr"
           # LADR's legacy Makefiles place -lm before the object files.
