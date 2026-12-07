@@ -5306,3 +5306,323 @@ end OIT.GelStrongestDefenseAudit
 #print axioms OIT.GelStrongestDefenseAudit.general_reception_implies_pure
 #print axioms OIT.GelStrongestDefenseAudit.psr_missing_reception_bridge
 #eval Lean.versionString
+
+
+/-! Joint satisfiability audit, motivated by the ex falso objection.
+Each packet is a conjunction of the actual named premises used in a
+specified reconstruction. We do NOT conjoin mutually rival metaphysical
+hypotheses or claim satisfiability of the entirety of Aquinas or Gel.
+Witnesses are concrete finite interpretations. The strong PSR is the
+specific 11-field structural package already defined, not unrestricted PSR.
+The causal graph and the explanation graph are distinct relations.
+-/
+namespace OIT.JointSatisfiabilityAudit
+
+open OIT.GeneralIndividuationAudit
+open OIT.FormulaBoundaryAudit (Base)
+open OIT.PSRIndiscerniblesAudit (CoreBridge explicit_base)
+open OIT.StrongPSRAudit (StrongPackage explicit_strong NoChain package_no_chain
+  no_chain_wf no_chain_irrefl no_chain_trans strong_core_iff)
+open OIT.GelSchmidAudit (AtMostOne NoSep RequiresSep GSA OwnIdentity SharedEssence
+  DifferenceImpliesComposition)
+open OIT.GelStrongestDefenseAudit (NoTwoCycle UniversalSource CommonEffect ExclusiveEffect
+  Maximal StrictBest MultiplicationNeedsReception)
+
+def GeneralPacket {A : Type} (m : Profile A) : Prop :=
+  P m ∧ Pstar m ∧ (∃ x, PE m x)
+
+theorem general_joint_satisfiable :
+    ∃ (A : Type) (m : Profile A), GeneralPacket m ∧ Unique m :=
+  ⟨Fin 3, positive, ⟨pstar_implies_p positive positive_pstar, positive_pstar,
+    ⟨0, positive_pure⟩⟩, positive_unique⟩
+
+theorem general_nonvacuous :
+    GeneralPacket positive ∧ ∃ x y, positive.act x ∧ positive.act y ∧ x ≠ y :=
+  ⟨⟨pstar_implies_p positive positive_pstar, positive_pstar, ⟨0, positive_pure⟩⟩,
+    0, 1, True.intro, True.intro, by decide⟩
+
+theorem restricted_joint_independence :
+    (∃ (A : Type) (m : Profile A), Base m ∧ Unique m) ∧
+    (∃ (A : Type) (m : Profile A), Base m ∧ ¬ Unique m) :=
+  relative_independence
+
+def PSRPacket {A : Type} (m : Profile A) (D : A → A → A → Prop)
+    (G : A → A → Prop) : Prop :=
+  Base m ∧ StrongPackage m D G ∧ WellFounded G ∧ NoChain G ∧
+    (∀ x, ¬ G x x) ∧ (∀ x y z, G x y → G y z → G x z)
+
+theorem psr_packet_of_strong {A : Type} (m : Profile A) (D : A → A → A → Prop)
+    (G : A → A → Prop) (hb : Base m) (hs : StrongPackage m D G) :
+    PSRPacket m D G := by
+  have hn := package_no_chain m D G hs
+  exact ⟨hb, hs, no_chain_wf G hn, hn, no_chain_irrefl G hn, no_chain_trans G hn⟩
+
+-- Preserve the two act codes and every difference-fact and ground edge.
+-- Only act 1 receives an added-difference profile; act 0 remains pure.
+def separatedPSR : Profile (Fin 6) where
+  act := psrModel.act
+  diff := fun d x => d = 1 ∧ x = 1
+  recv := fun _ _ => False
+
+theorem separated_pure_zero : PE separatedPSR 0 := by
+  refine ⟨Or.inl rfl, ?_, ?_⟩
+  · rintro ⟨d, hd⟩
+    exact (by decide : (0 : Fin 6) ≠ 1) hd.2
+  · rintro ⟨r, hr⟩
+    exact hr
+
+theorem separated_nonpure_one : ¬ PE separatedPSR 1 :=
+  fun h => h.2.1 ⟨1, rfl, rfl⟩
+
+theorem separated_pure_iff (x : Fin 6) : PE separatedPSR x ↔ x = 0 := by
+  constructor
+  · intro hx
+    have ha : x = 0 ∨ x = 1 := hx.1
+    rcases ha with h | h
+    · exact h
+    · subst x
+      exact (separated_nonpure_one hx).elim
+  · intro h
+    subst x
+    exact separated_pure_zero
+
+theorem separated_nonpure_iff (x : Fin 6) (ha : separatedPSR.act x)
+    (hp : ¬ PE separatedPSR x) : x = 1 := by
+  change x = 0 ∨ x = 1 at ha
+  rcases ha with h | h
+  · exact (hp ((separated_pure_iff x).mpr h)).elim
+  · exact h
+
+theorem separated_base : Base separatedPSR := by
+  refine ⟨?_, ⟨0, separated_pure_zero⟩⟩
+  intro x y hx hy hnx hny hne
+  exact (hne ((separated_nonpure_iff x hx hnx).trans
+    (separated_nonpure_iff y hy hny).symm)).elim
+
+theorem separated_unique : Unique separatedPSR :=
+  fun x y hx hy => ((separated_pure_iff x).mp hx).trans
+    ((separated_pure_iff y).mp hy).symm
+
+-- Every one of the 11 strong PSR fields is retained. Fields involving
+-- the profile refer only to the act predicate, which is unchanged.
+theorem separated_strong : StrongPackage separatedPSR dn gd :=
+  ⟨explicit_strong.coverage, explicit_strong.explained, explicit_strong.factive,
+    explicit_strong.externalFacts, explicit_strong.externalGrounds,
+    explicit_strong.uniqueFact, explicit_strong.specificFact,
+    explicit_strong.uniqueGround, explicit_strong.specificGround,
+    explicit_strong.onlyFacts, explicit_strong.nonFactGround⟩
+
+theorem separated_core_bridge : CoreBridge separatedPSR dn gd :=
+  (strong_core_iff separatedPSR dn gd separated_strong separated_base).mpr separated_unique
+
+theorem separated_general : Pstar separatedPSR :=
+  (pstar_split separatedPSR).mpr ⟨separated_base.1, separated_unique⟩
+
+theorem psr_positive_joint :
+    PSRPacket separatedPSR dn gd ∧ CoreBridge separatedPSR dn gd ∧
+    GeneralPacket separatedPSR ∧ Unique separatedPSR :=
+  ⟨psr_packet_of_strong separatedPSR dn gd separated_base separated_strong,
+    separated_core_bridge,
+    ⟨pstar_implies_p separatedPSR separated_general, separated_general,
+      ⟨0, separated_pure_zero⟩⟩, separated_unique⟩
+
+-- The positive witness actually has two distinct acts, two difference
+-- facts and two distinct grounds, rather than vacuous coverage.
+theorem psr_positive_nonvacuous :
+    separatedPSR.act 0 ∧ separatedPSR.act 1 ∧ (0 : Fin 6) ≠ 1 ∧
+    dn 2 0 1 ∧ dn 3 1 0 ∧ gd 4 2 ∧ gd 5 3 ∧ (4 : Fin 6) ≠ 5 :=
+  ⟨Or.inl rfl, Or.inr rfl, by decide, Or.inl ⟨rfl, rfl, rfl⟩,
+    Or.inr ⟨rfl, rfl, rfl⟩, Or.inl ⟨rfl, rfl⟩,
+    Or.inr ⟨rfl, rfl⟩, by decide⟩
+
+theorem psr_negative_joint :
+    PSRPacket psrModel dn gd ∧ ¬ CoreBridge psrModel dn gd ∧ ¬ Unique psrModel :=
+  ⟨psr_packet_of_strong psrModel dn gd explicit_base explicit_strong,
+    fun h => psr_not_unique ((strong_core_iff psrModel dn gd explicit_strong explicit_base).mp h),
+    psr_not_unique⟩
+
+theorem strong_joint_independence :
+    (∃ (A : Type) (m : Profile A) (D : A → A → A → Prop) (G : A → A → Prop),
+      PSRPacket m D G ∧ Unique m) ∧
+    (∃ (A : Type) (m : Profile A) (D : A → A → A → Prop) (G : A → A → Prop),
+      PSRPacket m D G ∧ ¬ Unique m) :=
+  ⟨⟨Fin 6, separatedPSR, dn, gd, psr_positive_joint.1, separated_unique⟩,
+   ⟨Fin 6, psrModel, dn, gd, psr_negative_joint.1, psr_not_unique⟩⟩
+
+theorem strong_with_bridge_satisfiable :
+    ∃ (A : Type) (m : Profile A) (D : A → A → A → Prop) (G : A → A → Prop),
+      PSRPacket m D G ∧ CoreBridge m D G :=
+  ⟨Fin 6, separatedPSR, dn, gd, psr_positive_joint.1, separated_core_bridge⟩
+
+-- Gel reconstruction: all three premises, existence, and a genuinely
+-- distinct non-candidate in the domain. Not a full historical theory.
+def GelPacket {A : Type} (Act Esse : A → Prop) (D : A → A → Prop) : Prop :=
+  (∀ x, Act x → Esse x) ∧ NoSep Esse D ∧ RequiresSep Esse D ∧ (∃ x, Act x)
+
+theorem gel_joint_satisfiable :
+    GelPacket (PE separatedPSR) (PE separatedPSR) (DistinctProfiles separatedPSR) ∧
+      AtMostOne (PE separatedPSR) :=
+  ⟨⟨fun _ h => h, OIT.GelSchmidAudit.old_core_no_separation separatedPSR,
+    (OIT.GelSchmidAudit.old_core_exact_bridge separatedPSR).mpr separated_unique,
+    ⟨0, separated_pure_zero⟩⟩, separated_unique⟩
+
+def OwnPacket {A : Type} (P : A → Prop) (e : A → A) : Prop :=
+  OwnIdentity P e ∧ SharedEssence P e ∧ (∃ x, P x)
+
+theorem essence_joint_satisfiable :
+    OwnPacket (PE separatedPSR) id ∧ AtMostOne (PE separatedPSR) :=
+  ⟨⟨fun _ _ => rfl,
+    OIT.GelSchmidAudit.unique_shared_essence (PE separatedPSR) id separated_unique,
+    ⟨0, separated_pure_zero⟩⟩, separated_unique⟩
+
+def SimplePacket {A : Type} (P C : A → Prop) (D : A → A → Prop) : Prop :=
+  (∀ x, P x → ¬ C x) ∧ RequiresSep P D ∧
+    DifferenceImpliesComposition D C ∧ (∃ x, P x)
+
+theorem simplicity_joint_satisfiable :
+    SimplePacket (PE separatedPSR) (Added separatedPSR)
+      (fun x y => Added separatedPSR x ∨ Added separatedPSR y) ∧
+      AtMostOne (PE separatedPSR) := by
+  refine ⟨⟨fun x hx => hx.2.1, ?_, fun _ _ h => h,
+    ⟨0, separated_pure_zero⟩⟩, separated_unique⟩
+  intro x y hx hy hn
+  exact (hn (separated_unique x y hx hy)).elim
+
+-- A real asymmetric causal edge in a two-object model.
+def Candidate (x : Bool) : Prop := x = false
+def Concrete (_ : Bool) : Prop := True
+def Cause (x y : Bool) : Prop := x = false ∧ y = true
+
+theorem cause_no_two_cycle : NoTwoCycle Cause := by
+  intro x y h k
+  exact (by decide : (false : Bool) ≠ true) (h.1.symm.trans k.2)
+
+theorem candidate_gsa : ∀ x, Candidate x → GSA Concrete Cause x := by
+  intro x hx
+  change x = false at hx
+  subst x
+  refine ⟨True.intro, ?_⟩
+  intro y _ hn
+  have hy : y = true := by
+    cases y
+    · exact (hn rfl).elim
+    · rfl
+  exact ⟨⟨rfl, hy⟩, fun z hz => hz.1⟩
+
+theorem gsa_joint_satisfiable :
+    (∀ x, Candidate x → GSA Concrete Cause x) ∧ NoTwoCycle Cause ∧
+      (∃ x, Candidate x) ∧ Cause false true ∧ AtMostOne Candidate :=
+  ⟨candidate_gsa, cause_no_two_cycle, ⟨false, rfl⟩, ⟨rfl, rfl⟩,
+    OIT.GelSchmidAudit.perfect_gsa_unique Candidate Concrete Cause candidate_gsa cause_no_two_cycle⟩
+
+theorem universal_joint_satisfiable :
+    (∀ x, Candidate x → UniversalSource Concrete Cause x) ∧
+      NoTwoCycle Cause ∧ (∃ x, Candidate x) ∧ Cause false true :=
+  ⟨fun x hx => OIT.GelStrongestDefenseAudit.gsa_implies_universal Concrete Cause x
+    (candidate_gsa x hx), cause_no_two_cycle, ⟨false, rfl⟩, ⟨rfl, rfl⟩⟩
+
+theorem common_effect_joint_satisfiable :
+    CommonEffect Candidate Cause true ∧ ExclusiveEffect Cause true ∧
+      (∃ x, Candidate x) ∧ Cause false true ∧ AtMostOne Candidate :=
+  ⟨fun x hx => ⟨hx, rfl⟩, fun x y hx hy => hx.1.trans hy.1.symm,
+    ⟨false, rfl⟩, ⟨rfl, rfl⟩,
+    fun x y hx hy => hx.trans hy.symm⟩
+
+theorem perfection_joint_satisfiable :
+    NoTwoCycle Cause ∧ StrictBest Cause false ∧ Maximal Cause false ∧
+      AtMostOne (StrictBest Cause) := by
+  refine ⟨cause_no_two_cycle, ?_, ?_,
+    OIT.GelStrongestDefenseAudit.strict_best_unique Cause cause_no_two_cycle⟩
+  · intro y hn
+    cases y
+    · exact (hn rfl).elim
+    · exact ⟨rfl, rfl⟩
+  · intro y hy
+    exact (by decide : (false : Bool) ≠ true) hy.2
+
+theorem reception_joint_satisfiable :
+    MultiplicationNeedsReception separatedPSR ↔ False := by
+  -- This particular positive PSR model has a nonpure but unreceived act.
+  -- The GENERAL reception claim is stronger than pure uniqueness.
+  constructor
+  · intro h
+    have hr := h 0 1 (Or.inl rfl) (Or.inr rfl) (by decide)
+    rcases hr with ⟨r, hr⟩ | ⟨r, hr⟩
+    · exact hr
+    · exact hr
+  · exact False.elim
+
+-- Positive witness for the GENERAL reception bridge: act 1 is received.
+def receivedProfile : Profile Bool where
+  act := fun _ => True
+  diff := fun _ _ => False
+  recv := fun x r => x = true ∧ r = false
+
+theorem received_pure : PE receivedProfile false :=
+  ⟨True.intro, fun ⟨_, h⟩ => h,
+    fun ⟨_, h⟩ => (by decide : (false : Bool) ≠ true) h.1⟩
+
+theorem received_general_bridge : MultiplicationNeedsReception receivedProfile := by
+  intro x y _ _ hn
+  cases x <;> cases y
+  · exact (hn rfl).elim
+  · exact Or.inr ⟨false, rfl, rfl⟩
+  · exact Or.inl ⟨false, rfl, rfl⟩
+  · exact (hn rfl).elim
+
+theorem received_joint_satisfiable :
+    MultiplicationNeedsReception receivedProfile ∧ (∃ x, PE receivedProfile x) ∧
+      receivedProfile.act false ∧ receivedProfile.act true ∧
+      Unique receivedProfile :=
+  ⟨received_general_bridge, ⟨false, received_pure⟩, True.intro, True.intro,
+    OIT.GelStrongestDefenseAudit.reception_bridge_unique receivedProfile
+      (OIT.GelStrongestDefenseAudit.general_reception_implies_pure receivedProfile
+        received_general_bridge)⟩
+
+-- Satisfiability is a semantic witness, not just absence of sorryAx.
+theorem packet_not_ex_falso {W : Type} (Packet : W → Prop)
+    (h : ∃ w, Packet w) : ¬ (∀ w, Packet w → False) := by
+  intro hn
+  obtain ⟨w, hw⟩ := h
+  exact hn w hw
+
+theorem inconsistent_packet_ex_falso {W : Type} (Packet Q : W → Prop)
+    (h : ¬ ∃ w, Packet w) : ∀ w, Packet w → Q w :=
+  fun w hw => (h ⟨w, hw⟩).elim
+
+end OIT.JointSatisfiabilityAudit
+
+#print axioms OIT.JointSatisfiabilityAudit.general_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.general_nonvacuous
+#print axioms OIT.JointSatisfiabilityAudit.restricted_joint_independence
+#print axioms OIT.JointSatisfiabilityAudit.psr_packet_of_strong
+#print axioms OIT.JointSatisfiabilityAudit.separated_pure_zero
+#print axioms OIT.JointSatisfiabilityAudit.separated_nonpure_one
+#print axioms OIT.JointSatisfiabilityAudit.separated_pure_iff
+#print axioms OIT.JointSatisfiabilityAudit.separated_nonpure_iff
+#print axioms OIT.JointSatisfiabilityAudit.separated_base
+#print axioms OIT.JointSatisfiabilityAudit.separated_unique
+#print axioms OIT.JointSatisfiabilityAudit.separated_strong
+#print axioms OIT.JointSatisfiabilityAudit.separated_core_bridge
+#print axioms OIT.JointSatisfiabilityAudit.separated_general
+#print axioms OIT.JointSatisfiabilityAudit.psr_positive_joint
+#print axioms OIT.JointSatisfiabilityAudit.psr_positive_nonvacuous
+#print axioms OIT.JointSatisfiabilityAudit.psr_negative_joint
+#print axioms OIT.JointSatisfiabilityAudit.strong_joint_independence
+#print axioms OIT.JointSatisfiabilityAudit.strong_with_bridge_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.gel_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.essence_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.simplicity_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.cause_no_two_cycle
+#print axioms OIT.JointSatisfiabilityAudit.candidate_gsa
+#print axioms OIT.JointSatisfiabilityAudit.gsa_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.universal_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.common_effect_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.perfection_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.reception_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.received_pure
+#print axioms OIT.JointSatisfiabilityAudit.received_general_bridge
+#print axioms OIT.JointSatisfiabilityAudit.received_joint_satisfiable
+#print axioms OIT.JointSatisfiabilityAudit.packet_not_ex_falso
+#print axioms OIT.JointSatisfiabilityAudit.inconsistent_packet_ex_falso
+#eval Lean.versionString
