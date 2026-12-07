@@ -2776,3 +2776,225 @@ end OIT.FiniteObservationAlgorithm
 #print axioms OIT.FiniteObservationAlgorithm.certified_transfer
 #print axioms OIT.FiniteObservationAlgorithm.Example.unique_optimum
 #eval Lean.versionString
+
+
+/-! Review revision I: non-vacuity at the reporting boundary.
+Raw admission is checked before constructing a live baseline. Empty
+admission and admitted model-less criteria are distinct from evidential
+indeterminacy. Opposite possible licenses in distinct cells are not
+contradictory local licenses. All judgments remain relative to inputs. -/
+namespace OIT.NonVacuityAudit
+
+open OIT.UnifiedFramework
+open OIT.CentralMetaTheorem (Agree Licensed Mixed)
+open OIT.ObservationSelection (withObs Hits)
+open OIT.ObservationOptimization (UniformPositive)
+
+variable {C I W K : Type}
+
+def Ready (a : C → Prop) (g : C → W → Prop) : Prop :=
+  (∃ c, a c) ∧ ∀ c, a c → ∃ w, g c w
+
+def EmptyAdmission (a : C → Prop) : Prop := ¬ ∃ c, a c
+
+def DeadCriterion (a : C → Prop) (g : C → W → Prop) : Prop :=
+  ∃ c, a c ∧ ¬ ∃ w, g c w
+
+theorem admission_partition (a : C → Prop) (g : C → W → Prop) :
+    EmptyAdmission a ∨ DeadCriterion a g ∨ Ready a g := by
+  classical
+  by_cases ha : ∃ c, a c
+  · by_cases hl : ∀ c, a c → ∃ w, g c w
+    · exact Or.inr (Or.inr ⟨ha, hl⟩)
+    · right
+      left
+      by_contra hd
+      apply hl
+      intro c hc
+      by_contra hw
+      exact hd ⟨c, hc, hw⟩
+  · exact Or.inl ha
+
+theorem empty_dead_exclusive (a : C → Prop) (g : C → W → Prop)
+    (he : EmptyAdmission a) (hd : DeadCriterion a g) : False := by
+  obtain ⟨c, hc, _⟩ := hd
+  exact he ⟨c, hc⟩
+
+theorem ready_empty_exclusive (a : C → Prop) (g : C → W → Prop)
+    (hr : Ready a g) (he : EmptyAdmission a) : False :=
+  he hr.1
+
+theorem ready_dead_exclusive (a : C → Prop) (g : C → W → Prop)
+    (hr : Ready a g) (hd : DeadCriterion a g) : False := by
+  obtain ⟨c, hc, hn⟩ := hd
+  exact hn (hr.2 c hc)
+
+def checkedBaseline (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (h : Ready a g) : Baseline C I W where
+  admit := a
+  evidence := e
+  active := v
+  models := g
+  live := h.2
+
+def GuardedLicense (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop) : Prop :=
+  Ready a g ∧ Licensed e v a g q
+
+def GenuineIndeterminate (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop) : Prop :=
+  Ready a g ∧ ¬ Licensed e v a g q ∧
+    ¬ Licensed e v a g (fun w => ¬ q w)
+
+theorem guarded_mixed_exact (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop) :
+    GenuineIndeterminate a e v g q ↔ Ready a g ∧ Mixed e v a g q := by
+  constructor
+  · rintro ⟨hr, hp, hn⟩
+    exact ⟨hr, (OIT.CentralMetaTheorem.bilateral_exact e v a g q).mp ⟨hp, hn⟩⟩
+  · rintro ⟨hr, hm⟩
+    exact ⟨hr, (OIT.CentralMetaTheorem.bilateral_exact e v a g q).mpr hm⟩
+
+theorem guarded_license_exact (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop) (hr : Ready a g) :
+    GuardedLicense a e v g q ↔ Possible (checkedBaseline a e v g hr) q := by
+  constructor
+  · intro h
+    exact (possible_central_exact (checkedBaseline a e v g hr) q).mpr h.2
+  · intro h
+    exact ⟨hr, (possible_central_exact (checkedBaseline a e v g hr) q).mp h⟩
+
+theorem invalid_never_reports (a : C → Prop) (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop)
+    (h : EmptyAdmission a ∨ DeadCriterion a g) :
+    ¬ GuardedLicense a e v g q ∧
+    ¬ GuardedLicense a e v g (fun w => ¬ q w) ∧
+    ¬ GenuineIndeterminate a e v g q := by
+  have hn : ¬ Ready a g := by
+    intro hr
+    cases h with
+    | inl he => exact ready_empty_exclusive a g hr he
+    | inr hd => exact ready_dead_exclusive a g hr hd
+  exact ⟨fun hp => hn hp.1, fun hp => hn hp.1, fun hp => hn hp.1⟩
+
+-- Four mutually distinguishable Boolean profiles on a live baseline.
+inductive Verdict where
+  | indeterminate | positiveOnly | negativeOnly | bilateral
+  deriving DecidableEq
+
+def Profile (b : Baseline C I W) (q : W → Prop) : Verdict → Prop
+  | .indeterminate => ¬ Possible b q ∧ ¬ Possible b (fun w => ¬ q w)
+  | .positiveOnly => Possible b q ∧ ¬ Possible b (fun w => ¬ q w)
+  | .negativeOnly => ¬ Possible b q ∧ Possible b (fun w => ¬ q w)
+  | .bilateral => Possible b q ∧ Possible b (fun w => ¬ q w)
+
+def LiveProfile (b : Baseline C I W) (q : W → Prop) (v : Verdict) : Prop :=
+  (∃ c, b.admit c) ∧ Profile b q v
+
+theorem live_profile_unique (b : Baseline C I W) (q : W → Prop)
+    (hl : ∃ c, b.admit c) : ∃! v, LiveProfile b q v := by
+  classical
+  by_cases hp : Possible b q <;> by_cases hn : Possible b (fun w => ¬ q w)
+  · refine ⟨.bilateral, ⟨hl, hp, hn⟩, ?_⟩
+    intro v hv
+    cases v <;> simp_all [LiveProfile, Profile]
+  · refine ⟨.positiveOnly, ⟨hl, hp, hn⟩, ?_⟩
+    intro v hv
+    cases v <;> simp_all [LiveProfile, Profile]
+  · refine ⟨.negativeOnly, ⟨hl, hp, hn⟩, ?_⟩
+    intro v hv
+    cases v <;> simp_all [LiveProfile, Profile]
+  · refine ⟨.indeterminate, ⟨hl, hp, hn⟩, ?_⟩
+    intro v hv
+    cases v <;> simp_all [LiveProfile, Profile]
+
+theorem indeterminate_exact (b : Baseline C I W) (q : W → Prop) :
+    LiveProfile b q .indeterminate ↔
+      (∃ c, b.admit c) ∧ ∀ c, b.admit c → Open b c q := by
+  change ((∃ c, b.admit c) ∧
+    (¬ Possible b q ∧ ¬ Possible b (fun w => ¬ q w))) ↔ _
+  constructor
+  · rintro ⟨hl, h⟩
+    exact ⟨hl, (OIT.UnifiedFramework.bilateral_exact b q).mp h⟩
+  · rintro ⟨hl, h⟩
+    exact ⟨hl, (OIT.UnifiedFramework.bilateral_exact b q).mpr h⟩
+
+theorem bilateral_requires_distinct_cells (b : Baseline C I W) (q : W → Prop)
+    (h : LiveProfile b q .bilateral) :
+    ∃ c d, Positive b c q ∧ Positive b d (fun w => ¬ q w) ∧
+      ¬ Agree b.evidence b.active c d := by
+  obtain ⟨_, ⟨c, hc⟩, ⟨d, hd⟩⟩ := h
+  refine ⟨c, d, hc, hd, ?_⟩
+  intro he
+  obtain ⟨w, hw⟩ := b.live d hd.1
+  exact hd.2 w (own_model_in_cell b d w hd.1 hw) (hc.2 w ⟨d, hd.1, he, hw⟩)
+
+def LiveUniform (f : K → Baseline C I W) (c : C) (q : W → Prop)
+    (s : Finset I) : Prop := Nonempty K ∧ UniformPositive f c q s
+
+theorem live_uniform_empty_rejects (f : K → Baseline C I W) (c : C)
+    (q : W → Prop) (s : Finset I) (he : ¬ Nonempty K) :
+    ¬ LiveUniform f c q s := fun h => he h.1
+
+theorem live_uniform_hits_exact (f : K → Baseline C I W) (c : C)
+    (q : W → Prop) (s : Finset I) :
+    LiveUniform f c q s ↔
+      Nonempty K ∧ ∀ k, (f k).admit c ∧ Hits (f k) c q s := by
+  constructor
+  · rintro ⟨hk, h⟩
+    exact ⟨hk, (OIT.ObservationOptimization.uniform_hits_exact f c q s).mp h⟩
+  · rintro ⟨hk, h⟩
+    exact ⟨hk, (OIT.ObservationOptimization.uniform_hits_exact f c q s).mpr h⟩
+
+theorem live_uniform_feasibility (f : K → Baseline C I W) (c : C)
+    (q : W → Prop) (pool : Finset I) :
+    (∃ s : Finset I, s ⊆ pool ∧ LiveUniform f c q s) ↔
+      Nonempty K ∧ ∀ k, ∃ s : Finset I, s ⊆ pool ∧ Positive (withObs (f k) s) c q := by
+  constructor
+  · rintro ⟨s, hs, hk, hp⟩
+    exact ⟨hk, fun k => ⟨s, hs, hp k⟩⟩
+  · rintro ⟨hk, h⟩
+    obtain ⟨s, hs, hp⟩ :=
+      (OIT.ObservationOptimization.uniform_feasibility f c q pool).mpr h
+    exact ⟨s, hs, hk, hp⟩
+
+theorem empty_uniform_regression (f : Empty → Baseline C I W) (c : C)
+    (q : W → Prop) (s : Finset I) :
+    UniformPositive f c q s ∧ ¬ LiveUniform f c q s :=
+  ⟨fun k => nomatch k, fun h => by
+    obtain ⟨k⟩ := h.1
+    exact nomatch k⟩
+
+theorem empty_admission_regression (e : I → C → Prop) (v : I → Prop)
+    (g : C → W → Prop) (q : W → Prop) :
+    Mixed e v (fun _ => False) g q ∧
+    ¬ GenuineIndeterminate (fun _ => False) e v g q := by
+  exact ⟨fun _ h => False.elim h, fun h => by
+    obtain ⟨_, hc⟩ := h.1.1
+    exact hc⟩
+
+theorem empty_model_regression :
+    DeadCriterion (fun _ : Unit => True) (fun _ _ : Unit => False) ∧
+    ¬ Ready (fun _ : Unit => True) (fun _ _ : Unit => False) := by
+  have hd : DeadCriterion (fun _ : Unit => True) (fun _ _ : Unit => False) :=
+    ⟨(), True.intro, fun ⟨_, h⟩ => h⟩
+  exact ⟨hd, fun hr => ready_dead_exclusive _ _ hr hd⟩
+
+end OIT.NonVacuityAudit
+
+#print axioms OIT.NonVacuityAudit.admission_partition
+#print axioms OIT.NonVacuityAudit.empty_dead_exclusive
+#print axioms OIT.NonVacuityAudit.ready_empty_exclusive
+#print axioms OIT.NonVacuityAudit.ready_dead_exclusive
+#print axioms OIT.NonVacuityAudit.guarded_mixed_exact
+#print axioms OIT.NonVacuityAudit.guarded_license_exact
+#print axioms OIT.NonVacuityAudit.invalid_never_reports
+#print axioms OIT.NonVacuityAudit.live_profile_unique
+#print axioms OIT.NonVacuityAudit.indeterminate_exact
+#print axioms OIT.NonVacuityAudit.bilateral_requires_distinct_cells
+#print axioms OIT.NonVacuityAudit.live_uniform_empty_rejects
+#print axioms OIT.NonVacuityAudit.live_uniform_hits_exact
+#print axioms OIT.NonVacuityAudit.live_uniform_feasibility
+#print axioms OIT.NonVacuityAudit.empty_uniform_regression
+#print axioms OIT.NonVacuityAudit.empty_admission_regression
+#print axioms OIT.NonVacuityAudit.empty_model_regression
