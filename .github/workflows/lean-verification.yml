@@ -100,6 +100,10 @@ jobs:
           required = [
             "OIT_Comparative_Methodology_Manuscript_v4.md",
             "OIT_v4_Final_Audit_and_Review_Handoff.md",
+            "OIT_Comparative_Methodology_Manuscript_v5.md",
+            "OIT_v5_Final_Audit_and_Review_Handoff.md",
+            "OIT_v5_Supplementary_Examples_and_Regressions.md",
+            "OIT_Anselm_Shared_Export_Report_2026-12-07.json",
             "OIT_Observation_Selection_Candidate.lean",
             "OIT_Reconstruction_Fidelity_Audit_Candidate.lean",
             "OIT_Unfounded_Support_and_Warrant_Families_Candidate.lean",
