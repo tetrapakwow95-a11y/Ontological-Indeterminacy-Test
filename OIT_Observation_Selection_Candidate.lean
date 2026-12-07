@@ -3575,8 +3575,10 @@ def makeModel (g : Fin 4 → Prop) : M (Fin 4) where
   nonempty := ⟨0, True.intro⟩
   interp := fun r =>
     match r with
-    | .god => fun a => g (a 0).val
-    | .perfection => fun a => (a 0).val = 2 ∨ (a 0).val = 3
+    | .god => fun a => g (a ⟨0, Nat.zero_lt_succ 0⟩).val
+    | .perfection => fun a =>
+        (a ⟨0, Nat.zero_lt_succ 0⟩).val = 2 ∨
+        (a ⟨0, Nat.zero_lt_succ 0⟩).val = 3
     | .has => fun _ => True
 
 def one : M (Fin 4) := makeModel (fun x => x = 0)
