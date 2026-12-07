@@ -338,3 +338,179 @@ end OIT.ReconstructionFidelity
 #print axioms OIT.ReconstructionFidelity.modus_ponens_bridge
 #print axioms OIT.ReconstructionFidelity.fixed_warrant_not_evidence
 #eval Lean.versionString
+
+
+/-!
+Review revision IV: cross-space reconstruction fidelity.
+Reference and candidate models need not have the same carrier. Relational
+correspondence must preserve the target on related admissible models.
+Directional coverage transfers validity and countermodels in opposite
+directions. These are conditional semantic certificates, not an automatic
+method of establishing fidelity to natural-language texts.
+-/
+namespace OIT.CrossSpaceFidelity
+
+open OIT.ReconstructionFidelity (Entails Sat Open)
+
+variable {A B : Type}
+
+def ForwardCover (g : A → Prop) (h : B → Prop) (R : A → B → Prop) : Prop :=
+  ∀ a, g a → ∃ b, h b ∧ R a b
+
+def BackwardCover (g : A → Prop) (h : B → Prop) (R : A → B → Prop) : Prop :=
+  ∀ b, h b → ∃ a, g a ∧ R a b
+
+def TargetAgreement (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) : Prop :=
+  ∀ a b, g a → h b → R a b → (p a ↔ q b)
+
+def Faithful (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) : Prop :=
+  ForwardCover g h R ∧ BackwardCover g h R ∧ TargetAgreement g h R p q
+
+def Has (g : A → Prop) (p : A → Prop) : Prop := ∃ a, g a ∧ p a
+
+theorem forward_witness (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop)
+    (hf : ForwardCover g h R) (ht : TargetAgreement g h R p q) :
+    Has g p → Has h q := by
+  rintro ⟨a, ha, hp⟩
+  obtain ⟨b, hb, hr⟩ := hf a ha
+  exact ⟨b, hb, (ht a b ha hb hr).mp hp⟩
+
+theorem backward_witness (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop)
+    (hf : BackwardCover g h R) (ht : TargetAgreement g h R p q) :
+    Has h q → Has g p := by
+  rintro ⟨b, hb, hq⟩
+  obtain ⟨a, ha, hr⟩ := hf b hb
+  exact ⟨a, ha, (ht a b ha hb hr).mpr hq⟩
+
+theorem neg_agreement (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) (ht : TargetAgreement g h R p q) :
+    TargetAgreement g h R (fun a => ¬ p a) (fun b => ¬ q b) := by
+  intro a b ha hb hr
+  have e := ht a b ha hb hr
+  exact ⟨fun hn hq => hn (e.mpr hq), fun hn hp => hn (e.mp hp)⟩
+
+theorem forward_validity_back (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop)
+    (hf : ForwardCover g h R) (ht : TargetAgreement g h R p q) :
+    Entails h q → Entails g p := by
+  intro hv a ha
+  obtain ⟨b, hb, hr⟩ := hf a ha
+  exact (ht a b ha hb hr).mpr (hv b hb)
+
+theorem backward_validity_forward (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop)
+    (hf : BackwardCover g h R) (ht : TargetAgreement g h R p q) :
+    Entails g p → Entails h q := by
+  intro hv b hb
+  obtain ⟨a, ha, hr⟩ := hf b hb
+  exact (ht a b ha hb hr).mp (hv a ha)
+
+theorem faithful_validity (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) (hf : Faithful g h R p q) :
+    Entails g p ↔ Entails h q :=
+  ⟨backward_validity_forward g h R p q hf.2.1 hf.2.2,
+    forward_validity_back g h R p q hf.1 hf.2.2⟩
+
+theorem faithful_sat (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) (hf : Faithful g h R p q) :
+    Sat g ↔ Sat h := by
+  constructor
+  · rintro ⟨a, ha⟩
+    obtain ⟨b, hb, _⟩ := hf.1 a ha
+    exact ⟨b, hb⟩
+  · rintro ⟨b, hb⟩
+    obtain ⟨a, ha, _⟩ := hf.2.1 b hb
+    exact ⟨a, ha⟩
+
+theorem faithful_polarities (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) (hf : Faithful g h R p q) :
+    (Has g p ↔ Has h q) ∧
+    (Has g (fun a => ¬ p a) ↔ Has h (fun b => ¬ q b)) := by
+  have hn := neg_agreement g h R p q hf.2.2
+  exact ⟨⟨forward_witness g h R p q hf.1 hf.2.2,
+    backward_witness g h R p q hf.2.1 hf.2.2⟩,
+    ⟨forward_witness g h R _ _ hf.1 hn,
+    backward_witness g h R _ _ hf.2.1 hn⟩⟩
+
+theorem faithful_open (g : A → Prop) (h : B → Prop) (R : A → B → Prop)
+    (p : A → Prop) (q : B → Prop) (hf : Faithful g h R p q) :
+    Open g p ↔ Open h q := by
+  have hh := faithful_polarities g h R p q hf
+  exact ⟨fun ho => ⟨hh.1.mp ho.1, hh.2.mp ho.2⟩,
+    fun ho => ⟨hh.1.mpr ho.1, hh.2.mpr ho.2⟩⟩
+
+-- For this one target, matching witness polarities is exactly equivalent
+-- to existence of a two-way covering, target-preserving relation.
+-- This weaker target-relative criterion does not preserve other formulas.
+theorem polarity_relation_exact (g : A → Prop) (h : B → Prop)
+    (p : A → Prop) (q : B → Prop) :
+    (∃ R : A → B → Prop, Faithful g h R p q) ↔
+      ((Has g p ↔ Has h q) ∧
+       (Has g (fun a => ¬ p a) ↔ Has h (fun b => ¬ q b))) := by
+  classical
+  constructor
+  · rintro ⟨R, hr⟩
+    exact faithful_polarities g h R p q hr
+  · intro hh
+    refine ⟨fun a b => p a ↔ q b, ?_, ?_, ?_⟩
+    · intro a ha
+      by_cases hp : p a
+      · obtain ⟨b, hb, hq⟩ := hh.1.mp ⟨a, ha, hp⟩
+        exact ⟨b, hb, ⟨fun _ => hq, fun _ => hp⟩⟩
+      · obtain ⟨b, hb, hq⟩ := hh.2.mp ⟨a, ha, hp⟩
+        exact ⟨b, hb, ⟨fun hpa => False.elim (hp hpa),
+          fun hqb => False.elim (hq hqb)⟩⟩
+    · intro b hb
+      by_cases hq : q b
+      · obtain ⟨a, ha, hp⟩ := hh.1.mpr ⟨b, hb, hq⟩
+        exact ⟨a, ha, ⟨fun _ => hq, fun _ => hp⟩⟩
+      · obtain ⟨a, ha, hp⟩ := hh.2.mpr ⟨b, hb, hq⟩
+        exact ⟨a, ha, ⟨fun hpa => False.elim (hp hpa),
+          fun hqb => False.elim (hq hqb)⟩⟩
+    · intro a b ha hb hr
+      exact hr
+
+-- Cross-space example: a single candidate model represents only the
+-- positive reference model. Backward coverage is true; forward fails.
+namespace Example
+
+def g (_ : Bool) : Prop := True
+def h (_ : Unit) : Prop := True
+def p (a : Bool) : Prop := a = true
+def q (_ : Unit) : Prop := True
+def rel (a : Bool) (_ : Unit) : Prop := a = true
+
+theorem one_way_not_faithful :
+    BackwardCover g h rel ∧ TargetAgreement g h rel p q ∧
+      ¬ ForwardCover g h rel ∧ Entails h q ∧ ¬ Entails g p := by
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro b hb
+    exact ⟨true, True.intro, rfl⟩
+  · intro a b ha hb hr
+    exact ⟨fun _ => True.intro, fun _ => hr⟩
+  · intro hf
+    obtain ⟨b, hb, hr⟩ := hf false True.intro
+    exact (by decide : (false : Bool) ≠ true) hr
+  · intro b hb
+    exact True.intro
+  · intro hv
+    exact (by decide : (false : Bool) ≠ true) (hv false True.intro)
+
+end Example
+end OIT.CrossSpaceFidelity
+
+#print axioms OIT.CrossSpaceFidelity.forward_witness
+#print axioms OIT.CrossSpaceFidelity.backward_witness
+#print axioms OIT.CrossSpaceFidelity.neg_agreement
+#print axioms OIT.CrossSpaceFidelity.forward_validity_back
+#print axioms OIT.CrossSpaceFidelity.backward_validity_forward
+#print axioms OIT.CrossSpaceFidelity.faithful_validity
+#print axioms OIT.CrossSpaceFidelity.faithful_sat
+#print axioms OIT.CrossSpaceFidelity.faithful_polarities
+#print axioms OIT.CrossSpaceFidelity.faithful_open
+#print axioms OIT.CrossSpaceFidelity.polarity_relation_exact
+#print axioms OIT.CrossSpaceFidelity.Example.one_way_not_faithful
