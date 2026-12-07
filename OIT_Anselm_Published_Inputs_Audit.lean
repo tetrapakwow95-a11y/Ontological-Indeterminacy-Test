@@ -448,3 +448,92 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.unbridged_core
 #print axioms OIT.AnselmPublishedInputs.unbridged_not_bridge
 #print axioms OIT.AnselmPublishedInputs.strict_projection_gap
+
+
+/-! Identity-slice completion. This distinguishes a representational
+difference from a constraint that survives forgetting the interpretation
+of identity. Relation constants, domain, and all other slices are fixed.
+If identity and greaterThan co-denote, changing the identity slice also
+changes greaterThan; this is not silently ruled out.
+-/
+namespace OIT.AnselmPublishedInputs
+
+noncomputable def WithIdentitySlice (m : Signature D) (R : D → D → Prop) :
+    Signature D := by
+  classical
+  exact {m with ex2 := fun r x y =>
+    if r = m.identity then R x y else m.ex2 r x y}
+
+theorem identity_separated (m : Signature D) (h : SharedCore m)
+    (hb : Bridge m) : m.identity ≠ m.greaterThan := by
+  intro he
+  obtain ⟨hd, _, x, hx, _⟩ := h
+  have hr : m.ex2 m.greaterThan x x := by
+    rw [← he]
+    exact (hb x x ⟨hx.1.1, hx.1.1⟩).mpr rfl
+  exact max_no_gw m hd x hx.1
+    ⟨x, hx.1.1, hr, ((hd x hx.1.1).mp hx.1.2).1⟩
+
+theorem slice_core_iff (m : Signature D) (R : D → D → Prop)
+    (h : m.identity ≠ m.greaterThan) :
+    SharedCore (WithIdentitySlice m R) ↔ SharedCore m := by
+  classical
+  simp [SharedCore, DefMax, GW, CommonGoal, UniqueMax, Max, SortNG,
+    WithIdentitySlice, Ne.symm h]
+
+theorem equality_slice_bridge (m : Signature D) :
+    Bridge (WithIdentitySlice m (fun x y => x = y)) := by
+  classical
+  intro x y _
+  simp [WithIdentitySlice]
+
+theorem c_identity_completion_exact (m : Signature D) :
+    (∃ R d : D → D → Prop,
+      CTheory (WithDescription (WithIdentitySlice m R) d)) ↔
+    SharedCore m ∧ m.identity ≠ m.greaterThan := by
+  constructor
+  · rintro ⟨R, d, h⟩
+    have hc := (c_projection_exact (WithIdentitySlice m R)).mp ⟨d, h⟩
+    have hn : m.identity ≠ m.greaterThan :=
+      identity_separated (WithIdentitySlice m R) hc.1 hc.2
+    exact ⟨(slice_core_iff m R hn).mp hc.1, hn⟩
+  · rintro ⟨hc, hn⟩
+    let n := WithIdentitySlice m (fun x y => x = y)
+    have hcore : SharedCore n :=
+      (slice_core_iff m (fun x y => x = y) hn).mpr hc
+    have hb : Bridge n := equality_slice_bridge m
+    exact ⟨(fun x y => x = y), CanonicalDescription n,
+      core_build_c n hcore hb⟩
+
+theorem b_c_completion_agree (m : Signature D)
+    (h : m.identity ≠ m.greaterThan) :
+    (∃ d : D → D → Prop, ∃ g, BTheory (WithDescription m d) g) ↔
+    (∃ R d : D → D → Prop,
+      CTheory (WithDescription (WithIdentitySlice m R) d)) := by
+  rw [b_projection_exact, c_identity_completion_exact]
+  exact ⟨fun hc => ⟨hc, h⟩, fun hc => hc.1⟩
+
+def AliasedIdentity : Signature Bool :=
+  {disconnectedC with identity := disconnectedC.greaterThan}
+
+theorem aliased_core : SharedCore AliasedIdentity :=
+  c_shared_core disconnectedC disconnected_c_theory
+
+theorem aliased_b_no_c_completion :
+    (∃ d : Bool → Bool → Prop, ∃ g,
+      BTheory (WithDescription AliasedIdentity d) g) ∧
+    ¬ (∃ R d : Bool → Bool → Prop,
+      CTheory (WithDescription (WithIdentitySlice AliasedIdentity R) d)) := by
+  refine ⟨(b_projection_exact AliasedIdentity).mpr aliased_core, ?_⟩
+  intro h
+  exact ((c_identity_completion_exact AliasedIdentity).mp h).2 rfl
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.identity_separated
+#print axioms OIT.AnselmPublishedInputs.slice_core_iff
+#print axioms OIT.AnselmPublishedInputs.equality_slice_bridge
+#print axioms OIT.AnselmPublishedInputs.c_identity_completion_exact
+#print axioms OIT.AnselmPublishedInputs.b_c_completion_agree
+#print axioms OIT.AnselmPublishedInputs.aliased_core
+#print axioms OIT.AnselmPublishedInputs.aliased_b_no_c_completion
