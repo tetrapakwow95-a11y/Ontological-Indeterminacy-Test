@@ -24,7 +24,7 @@ jobs:
           set -euo pipefail
           lean --version
           mkdir -p audit-logs
-          for spec in OIT_Rushby_Zalta_Audit:20 OIT_Rushby_Zalta_PhaseII:16 OIT_Rushby_Zalta_PhaseIII:16 OIT_Rushby_Zalta_PhaseIV:21; do
+          for spec in OIT_Rushby_Zalta_Audit:20 OIT_Rushby_Zalta_PhaseII:16 OIT_Rushby_Zalta_PhaseIII:16 OIT_Rushby_Zalta_PhaseIV:21 OIT_Rushby_Zalta_PhaseV:31; do
             file="${spec%:*}"
             expected="${spec#*:}"
             log="audit-logs/$file.log"
