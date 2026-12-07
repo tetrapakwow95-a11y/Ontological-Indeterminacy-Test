@@ -134,9 +134,9 @@ theorem refine_mixed_implies_coarse {H D F : Type} (fine : H → F)
 theorem identity_no_mixed {H : Type} (i : H → Prop) (h : H) :
     ¬ Mixed (fun x : H => x) i h := by
   rintro ⟨⟨x, hx, hi⟩, ⟨y, hy, hn⟩⟩
-  subst x
-  subst y
-  exact hn hi
+  change x = h at hx
+  change y = h at hy
+  exact hn ((hx.trans hy.symm) ▸ hi)
 
 def Public (_ : Bool) : Unit := ()
 def Independent (h : Bool) : Prop := h = true
