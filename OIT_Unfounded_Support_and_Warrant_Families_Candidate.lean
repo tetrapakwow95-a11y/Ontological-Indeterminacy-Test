@@ -210,3 +210,50 @@ end OIT.UnfoundedSupport
 #print axioms OIT.UnfoundedSupport.classifier_fiber_exact
 #print axioms OIT.UnfoundedSupport.hidden_disagreement_blocks_classifier
 #eval Lean.versionString
+
+
+/-! Review revision I: guard unanimity against empty admitted families.
+This is an aggregation guard, not a theory of epistemic warrant. -/
+namespace OIT.UnfoundedSupport
+
+def LiveUnanimous {K P T : Type} (a : K → Prop)
+    (w : K → P → T → Prop) (p : P) (t : T) : Prop :=
+  (∃ k, a k) ∧ Unanimous a w p t
+
+theorem live_unanimous_empty_rejects {K P T : Type} (a : K → Prop)
+    (w : K → P → T → Prop) (p : P) (t : T)
+    (he : ¬ ∃ k, a k) : ¬ LiveUnanimous a w p t :=
+  fun h => he h.1
+
+theorem live_unanimous_exact_of_nonempty {K P T : Type} (a : K → Prop)
+    (w : K → P → T → Prop) (p : P) (t : T)
+    (he : ∃ k, a k) : LiveUnanimous a w p t ↔ Unanimous a w p t :=
+  ⟨fun h => h.2, fun h => ⟨he, h⟩⟩
+
+theorem live_unanimous_has_witness {K P T : Type} (a : K → Prop)
+    (w : K → P → T → Prop) (p : P) (t : T)
+    (h : LiveUnanimous a w p t) : ∃ k, a k ∧ w k p t := by
+  obtain ⟨k, hk⟩ := h.1
+  exact ⟨k, hk, h.2 k hk⟩
+
+theorem live_unanimous_not_both {K P T : Type} (a : K → Prop)
+    (w : K → P → T → Prop) (p : P) (t u : T)
+    (hex : ∀ k, a k → w k p t → w k p u → False)
+    (ht : LiveUnanimous a w p t) (hu : LiveUnanimous a w p u) : False := by
+  obtain ⟨k, hk⟩ := ht.1
+  exact hex k hk (ht.2 k hk) (hu.2 k hk)
+
+theorem empty_unanimity_regression :
+    Unanimous (fun _ : Unit => False) (fun _ _ _ : Unit => False) () () ∧
+    ¬ LiveUnanimous (fun _ : Unit => False) (fun _ _ _ : Unit => False) () () := by
+  exact ⟨fun _ h => False.elim h, fun h => by
+    obtain ⟨_, hk⟩ := h.1
+    exact hk⟩
+
+end OIT.UnfoundedSupport
+
+#print axioms OIT.UnfoundedSupport.live_unanimous_empty_rejects
+#print axioms OIT.UnfoundedSupport.live_unanimous_exact_of_nonempty
+#print axioms OIT.UnfoundedSupport.live_unanimous_has_witness
+#print axioms OIT.UnfoundedSupport.live_unanimous_not_both
+#print axioms OIT.UnfoundedSupport.empty_unanimity_regression
