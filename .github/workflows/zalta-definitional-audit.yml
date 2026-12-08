@@ -1,0 +1,43 @@
+name: Zalta definitional audit
+on:
+  push:
+    branches: [zalta-definitional-audit]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned Lean
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh | sh -s -- -y --default-toolchain leanprover/lean4:v4.37.0-rc2
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+      - name: Compile and audit every theorem
+        shell: bash
+        run: |
+          set -euo pipefail
+          lean --version
+          cp Zalta_Definitional_Audit_v3.lean ZaltaAuditCheck.lean
+          printf '\n#print axioms ZaltaAudit.descAbove_impossible\n#print axioms ZaltaAudit.h_iff_named\n' >> ZaltaAuditCheck.lean
+          lean -DwarningAsError=false ZaltaAuditCheck.lean 2>&1 | tee lean-audit.log
+          if grep -E 'sorryAx|declaration uses .sorry.|error:' lean-audit.log; then exit 1; fi
+          python3 - <<'PY'
+          import re
+          from pathlib import Path
+          source = Path("Zalta_Definitional_Audit_v3.lean").read_text()
+          log = Path("lean-audit.log").read_text()
+          names = re.findall(r"^theorem (\w+)", source, re.M)
+          assert len(names) == 27, names
+          for name in names:
+              assert re.search(r"ZaltaAudit\." + re.escape(name) + r"['\u2019]", log), name
+          for deps in re.findall(r"depends on axioms: \[([^\]]*)\]", log):
+              assert set(d.strip() for d in deps.split(",") if d.strip()) <= {"propext", "Classical.choice", "Quot.sound"}, deps
+          print(f"{len(names)}/{len(names)} theorem axiom reports found; no forbidden axioms")
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: zalta-lean-audit
+          path: lean-audit.log
