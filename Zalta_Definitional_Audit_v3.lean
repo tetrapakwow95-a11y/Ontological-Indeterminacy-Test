@@ -47,8 +47,7 @@ theorem p2_iff_h : P2 C E G ↔ H C E G := by
   classical
   constructor
   · intro p
-    by_contra h
-    exact descAbove_impossible C G (p h)
+    exact Classical.byContradiction (fun h => descAbove_impossible C G (p h))
   · intro h nh
     exact False.elim (nh h)
 
@@ -56,8 +55,7 @@ theorem p2double_iff_all : P2double C E G ↔ ∀ x, Maximal C G x → E x := by
   classical
   constructor
   · intro p x hx
-    by_contra h
-    exact hx.2 (p x ⟨hx, h⟩)
+    exact Classical.byContradiction (fun h => hx.2 (p x ⟨hx, h⟩))
   · intro p x hx
     exact False.elim (hx.2 (p x hx.1))
 
