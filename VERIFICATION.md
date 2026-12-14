@@ -1,20 +1,17 @@
-# Verification and reproducibility
+# Verification and reproducibility — v7
 
-## Evidence status
-
-The bundled Lean source was inspected for its size, line count, import and number of `#print axioms` directives. It was not modified. The reported successful verification derives from the user's earlier cumulative Lean output, not a new compiler run. The original complete output is not included. The two PDFs document Phase XXIX, not the six subsequent companion modules.
+Formal pin af86693e0911a68d9826a43909310a6f531d9948, successful [CI #92](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49319290277). All 42 standalone OIT Lean files compiled; the workflow checks printed axiom dependencies and rejects sorryAx diagnostics. The 155 new declarations have individually recorded dependency categories in OIT_Target_Sensitivity_Axiom_Audit.md. The separate v6 historical evidence remains in the v6 manuscript and repository history. The complete publication bundle is produced by the current CI, including the v7 editorial files, logs, source checksums and exact commit identifier.
 
 ## Reproduce
 
-1. Install Lean via elan and obtain a Mathlib project compatible with Lean `v4.37.0-rc2`. The exact Mathlib revision used in the original run is not recorded here; obtain it from the original environment if possible. This snapshot does not include a Lake manifest or a guessed Mathlib revision.
-2. From that project's root, with Mathlib dependencies installed, place the bundled `.lean` file in the project root and run:
+Use Lean 4.37.0-rc2 and Mathlib commit 0c200c9b54fe785fbaeea52be8f47c60245788bc. Install elan, clone Mathlib, check out this exact revision, verify its lean-toolchain matches the OIT repository, and run lake exe cache get. From the Mathlib root execute, for each OIT*.lean source at the desired OIT commit:
 
-   ```sh
-   lake env lean --version
-   lake env lean OIT_Final_Cohoe_Companion_Candidate.lean > verification.log 2>&1
-   ```
+```sh
+lake env lean --version
+sed 's/^-- #print axioms /#print axioms /' /path/to/OIT/OIT_Contingency_Target_Audit_Candidate.lean > OITVerify.lean
+lake env lean OITVerify.lean > verification.log 2>&1
+```
 
-   Check the exit status, the emitted axiom dependencies, and any error messages. The source already includes its axiom-check directives and `#eval Lean.versionString`.
-3. Record the exact Mathlib revision, Lean version, complete compiler output and exit status. Check whether the output includes `sorryAx` or unexpected axioms. Do not infer a successful build solely from a text search.
+Check the compiler exit status and full logs. Repeat independently for every source; these are standalone snapshots with overlapping namespaces, not an importable aggregate library. See .github/workflows/lean-verification.yml for exact setup, export cross-check and packaging. Verify BUNDLE_SHA256SUMS and BUNDLE_COMMIT within the downloadable CI bundle. Record the exact Git revision, Lean version, Mathlib revision, lake manifest and complete output.
 
-The repository snapshot is not a self-contained pinned Lake project. Independent reproduction remains outstanding.
+The dependency audit describes actual compiled proof terms, not minimal axiom requirements. A successful internal CI run is not independent human reproduction or proof of faithful philosophical interpretation. No repository-level Lake project or external parser/prover proof replay is claimed.
