@@ -170,6 +170,7 @@ def Allowed (s : Finset (Fin 3)) : Claim (Fin 3) := fun w => w ∈ s
 theorem example_weaker (s : Finset (Fin 3)) : Weaker (Allowed s) P Q := by
   intro w _ hw
   subst w
+  change (2 : Fin 3) ≠ 0
   decide
 
 theorem all_six_realizable :
