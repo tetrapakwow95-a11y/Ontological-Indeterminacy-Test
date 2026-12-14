@@ -199,3 +199,206 @@ end OIT.TargetSensitivity
 #print axioms OIT.TargetSensitivity.weakening_erases_separation_exact
 #print axioms OIT.TargetSensitivity.example_weaker
 #print axioms OIT.TargetSensitivity.all_six_realizable
+
+
+/-! Cycle VI-2: relative commitment ordering.
+Canonical representatives are truth sets on the subtype of admissible
+interpretations, ordered by reverse inclusion. Equality of representatives
+is exactly mutual relative entailment. This realizes the quotient without
+introducing syntactic identity or assuming all semantic predicates are
+FOL-definable. A FOL catalogue maps into this order, not necessarily onto it.
+The order itself is standard; the audit supplies gap and comparison
+certificates and connects them to VI-1. -/
+namespace OIT.TargetSensitivity
+
+variable {W : Type}
+
+def Equivalent (g p q : Claim W) : Prop :=
+  Weaker g p q ∧ Weaker g q p
+
+def Strict (g p q : Claim W) : Prop :=
+  Weaker g p q ∧ ¬ Weaker g q p
+
+def Incomparable (g p q : Claim W) : Prop :=
+  ¬ Weaker g p q ∧ ¬ Weaker g q p
+
+theorem weaker_refl (g p : Claim W) : Weaker g p p :=
+  fun _ _ hp => hp
+
+theorem weaker_trans (g p q r : Claim W)
+    (hpq : Weaker g p q) (hqr : Weaker g q r) : Weaker g p r :=
+  fun w hw hr => hpq w hw (hqr w hw hr)
+
+theorem equivalent_pointwise (g p q : Claim W) :
+    Equivalent g p q ↔ ∀ w, g w → (p w ↔ q w) :=
+  ⟨fun h w hw => ⟨h.2 w hw, h.1 w hw⟩,
+   fun h => ⟨fun w hw => (h w hw).mpr, fun w hw => (h w hw).mp⟩⟩
+
+abbrev Commitment (g : Claim W) := OrderDual (Set {w : W // g w})
+
+def classOf (g p : Claim W) : Commitment g :=
+  show Set {w : W // g w} from {w | p w.val}
+
+theorem class_le_exact (g p q : Claim W) :
+    classOf g p ≤ classOf g q ↔ Weaker g p q := by
+  change (∀ ⦃x : {w : W // g w}⦄, q x.val → p x.val) ↔ Weaker g p q
+  constructor
+  · intro h w hw hq
+    exact @h ⟨w, hw⟩ hq
+  · intro h x hx
+    exact h x.val x.property hx
+
+theorem class_eq_exact (g p q : Claim W) :
+    classOf g p = classOf g q ↔ Equivalent g p q := by
+  constructor
+  · intro h
+    constructor
+    · apply (class_le_exact g p q).mp
+      rw [h]
+    · apply (class_le_exact g q p).mp
+      rw [h]
+  · intro h
+    exact le_antisymm ((class_le_exact g p q).mpr h.1)
+      ((class_le_exact g q p).mpr h.2)
+
+theorem class_surjective (g : Claim W) :
+    Function.Surjective (classOf g) := by
+  intro s
+  let p : Claim W := fun w => ∃ h : g w, (⟨w, h⟩ : {w : W // g w}) ∈
+    (show Set {w : W // g w} from s)
+  refine ⟨p, ?_⟩
+  apply Set.ext
+  intro x
+  change (∃ h : g x.val, (⟨x.val, h⟩ : {w : W // g w}) ∈
+    (show Set {w : W // g w} from s)) ↔
+    x ∈ (show Set {w : W // g w} from s)
+  constructor
+  · rintro ⟨h, hh⟩
+    exact hh
+  · intro hx
+    exact ⟨x.property, hx⟩
+
+theorem class_strict_exact (g p q : Claim W) :
+    classOf g p < classOf g q ↔ Strict g p q := by
+  constructor
+  · intro h
+    exact ⟨(class_le_exact g p q).mp (le_of_lt h),
+      fun hr => (not_le_of_gt h) ((class_le_exact g q p).mpr hr)⟩
+  · intro h
+    exact lt_of_le_not_le ((class_le_exact g p q).mpr h.1)
+      (fun hr => h.2 ((class_le_exact g q p).mp hr))
+
+theorem not_weaker_exact (g p q : Claim W) :
+    ¬ Weaker g p q ↔ Gap g q p := by
+  classical
+  constructor
+  · intro hn
+    by_contra hg
+    apply hn
+    intro w hw hq
+    by_contra hp
+    exact hg ⟨w, hw, hq, hp⟩
+  · rintro ⟨w, hw, hq, hp⟩ h
+    exact hp (h w hw hq)
+
+theorem strict_certificate (g p q : Claim W) :
+    Strict g p q ↔ Weaker g p q ∧ Gap g p q :=
+  ⟨fun h => ⟨h.1, (not_weaker_exact g q p).mp h.2⟩,
+   fun h => ⟨h.1, (not_weaker_exact g q p).mpr h.2⟩⟩
+
+theorem incomparable_certificate (g p q : Claim W) :
+    Incomparable g p q ↔ Gap g p q ∧ Gap g q p :=
+  ⟨fun h => ⟨(not_weaker_exact g q p).mp h.2, (not_weaker_exact g p q).mp h.1⟩,
+   fun h => ⟨(not_weaker_exact g p q).mpr h.2, (not_weaker_exact g q p).mpr h.1⟩⟩
+
+theorem four_comparisons (g p q : Claim W) :
+    Equivalent g p q ∨ Strict g p q ∨ Strict g q p ∨ Incomparable g p q := by
+  classical
+  by_cases hp : Weaker g p q
+  · by_cases hq : Weaker g q p
+    · exact Or.inl ⟨hp, hq⟩
+    · exact Or.inr (Or.inl ⟨hp, hq⟩)
+  · by_cases hq : Weaker g q p
+    · exact Or.inr (Or.inr (Or.inl ⟨hq, hp⟩))
+    · exact Or.inr (Or.inr (Or.inr ⟨hp, hq⟩))
+
+theorem equivalent_verdicts (g p q : Claim W) (h : Equivalent g p q) :
+    (Pos g p ↔ Pos g q) ∧ (Neg g p ↔ Neg g q) ∧
+      (Open g p ↔ Open g q) := by
+  refine ⟨⟨positive_transfer g q p h.2, positive_transfer g p q h.1⟩,
+    ⟨negative_transfer g p q h.1, negative_transfer g q p h.2⟩, ?_⟩
+  constructor
+  · rintro ⟨⟨u, hu, hp⟩, ⟨v, hv, hn⟩⟩
+    exact ⟨⟨u, hu, h.2 u hu hp⟩, ⟨v, hv, fun hq => hn (h.1 v hv hq)⟩⟩
+  · rintro ⟨⟨u, hu, hq⟩, ⟨v, hv, hn⟩⟩
+    exact ⟨⟨u, hu, h.1 u hu hq⟩, ⟨v, hv, fun hp => hn (h.2 v hv hp)⟩⟩
+
+-- Relative strength is exactly positive-verdict transfer over all
+-- live refinements, including singleton semantic refinements.
+-- Such refinements need not be expressible in a fixed FOL vocabulary.
+theorem refinement_profile_exact (g p q : Claim W) :
+    Weaker g p q ↔ ∀ a : Claim W, Sat (Restricted g a) →
+      Pos (Restricted g a) q → Pos (Restricted g a) p := by
+  constructor
+  · intro h a _ hq w hw
+    exact h w hw.1 (hq w hw)
+  · intro h w hw hq
+    let a : Claim W := fun v => v = w
+    have hl : Sat (Restricted g a) := ⟨w, hw, rfl⟩
+    have hp : Pos (Restricted g a) q := by
+      intro v hv
+      have he : v = w := hv.2
+      subst v
+      exact hq
+    exact h a hl hp w ⟨hw, rfl⟩
+
+theorem weaker_restrict (g a p q : Claim W) (h : Weaker g p q) :
+    Weaker (Restricted g a) p q :=
+  fun w hw hq => h w hw.1 hq
+
+theorem strict_collapse_exact (g a p q : Claim W) (h : Weaker g p q) :
+    Equivalent (Restricted g a) p q ↔ ¬ Gap (Restricted g a) p q := by
+  classical
+  constructor
+  · rintro he ⟨w, hw, hp, hn⟩
+    exact hn (he.2 w hw hp)
+  · intro hn
+    refine ⟨weaker_restrict g a p q h, ?_⟩
+    by_contra hr
+    exact hn ((not_weaker_exact (Restricted g a) q p).mp hr)
+
+theorem strict_same_open_example :
+    Strict (Allowed {0,1,2}) P Q ∧
+      Open (Allowed {0,1,2}) P ∧ Open (Allowed {0,1,2}) Q := by
+  refine ⟨(strict_certificate _ _ _).mpr ⟨example_weaker _, ?_⟩, ?_⟩
+  · unfold Gap Allowed P Q
+    decide
+  · unfold Open Allowed P Q
+    decide
+
+theorem incomparable_same_open_example :
+    Incomparable (fun _ : Bool => True) (fun w => w = true) (fun w => w = false) ∧
+      Open (fun _ : Bool => True) (fun w => w = true) ∧
+      Open (fun _ : Bool => True) (fun w => w = false) := by
+  unfold Incomparable Weaker Open
+  decide
+
+end OIT.TargetSensitivity
+
+#print axioms OIT.TargetSensitivity.weaker_refl
+#print axioms OIT.TargetSensitivity.weaker_trans
+#print axioms OIT.TargetSensitivity.equivalent_pointwise
+#print axioms OIT.TargetSensitivity.class_le_exact
+#print axioms OIT.TargetSensitivity.class_eq_exact
+#print axioms OIT.TargetSensitivity.class_surjective
+#print axioms OIT.TargetSensitivity.class_strict_exact
+#print axioms OIT.TargetSensitivity.not_weaker_exact
+#print axioms OIT.TargetSensitivity.strict_certificate
+#print axioms OIT.TargetSensitivity.incomparable_certificate
+#print axioms OIT.TargetSensitivity.four_comparisons
+#print axioms OIT.TargetSensitivity.equivalent_verdicts
+#print axioms OIT.TargetSensitivity.refinement_profile_exact
+#print axioms OIT.TargetSensitivity.weaker_restrict
+#print axioms OIT.TargetSensitivity.strict_collapse_exact
+#print axioms OIT.TargetSensitivity.strict_same_open_example
+#print axioms OIT.TargetSensitivity.incomparable_same_open_example
