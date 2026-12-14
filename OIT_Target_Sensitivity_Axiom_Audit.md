@@ -38,7 +38,7 @@ Integration uses frozen source snapshots for standalone verification; future cha
 
 # VI-7 — complete cycle compilation and dependency reconciliation (2026-12-14)
 
-Successful CI #91 covers all 155 new declarations. The individual dependency records for the last seven missing lines must still be retrieved: the existing CI console shows only the last 25 lines per file. Counts below distinguish directly observed dependency lines from unclassified ones. No missing proof: #91 compiled the entire branch and rejected sorryAx diagnostics. Earlier groups are carried forward from the VI-5 audit above.
+Successful CI #91 covers all 155 new declarations. Successful CI #92 (49319290277) supplies the remaining seven individual reports, all dependency-free. Counts below are final. No missing proof: #92 compiled the entire branch and rejected sorryAx diagnostics. Earlier groups are carried forward from the VI-5 audit above.
 
 | Group | None | propext | propext + Quot.sound | All three | Not yet individually observed | Total |
 |---|---:|---:|---:|---:|---:|---:|
@@ -46,8 +46,8 @@ Successful CI #91 covers all 155 new declarations. The individual dependency rec
 | VI-6A Anselm | 3 | 0 | 0 | 8 | 0 | 11 |
 | VI-6B First source | 11 | 7 | 0 | 0 | 0 | 18 |
 | VI-6C Contingency | 17 | 3 | 0 | 2 | 0 | 22 |
-| VI-6D Filioque | 6 | 7 | 8 | 4 | 7 | 32 |
-| Total | 63 | 19 | 10 | 56 | 7 | 155 |
+| VI-6D Filioque | 13 | 7 | 8 | 4 | 0 | 32 |
+| Total | 70 | 19 | 10 | 56 | 0 | 155 |
 
 Evidence: [#85](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49310505473), [#87](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49312927095), [#89](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49315486267), [#91](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49318104404).
 
@@ -67,6 +67,6 @@ No reported axioms (visible): single_all_joint, all_joint_on_both, uniqueness_lo
 propext only: mk_distinct, mk_role_separated, split_covered, orphan_not_covered, twice_all_joint, twice_not_unique, father_extra_covered.
 propext + Quot.sound: split_both, split_not_joint, single_witness, orphan_joint, twice_joint, father_extra_joint, strict_hierarchy, all_joint_not_enough.
 All three: split_local_functional, orphan_local_functional, father_extra_asym, local_not_enough.
-Pending individual output: joint_both, single_joint, single_at_most_one, both_unique_joint, single_exact_joint, single_exact_both, single_on_base. These compiled successfully; their source proofs appear constructive, but the final axiom counts require kernel output.
+Additional dependency-free declarations (CI #92): joint_both, single_joint, single_at_most_one, both_unique_joint, single_exact_joint, single_exact_both, single_on_base. All seven are kernel-confirmed without additional axioms in [CI #92](https://github.com/tetrapakwow95-a11y/Ontological-Indeterminacy-Test/actions/runs/49319290277).
 
 The above counts refer only to new cycle theorems, not the repository-wide count. No theorem novelty or philosophical soundness follows from these dependency classifications. The Filioque signature reifies principle tokens for a relational reconstruction, and the contingency signature treats necessity as a unary predicate, not modal necessity. The first-source analysis is an abstraction, not a literal reconstruction of every premise of Aquinas.
