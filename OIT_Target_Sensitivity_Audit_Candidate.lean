@@ -600,8 +600,47 @@ theorem alternative_live_supports :
     EquivSupport (Allowed {0,1,2}) Alternative {false} P Q ∧
     EquivSupport (Allowed {0,1,2}) Alternative {true} P Q ∧
     ¬ Sat (Refine (Allowed {0,1,2}) Alternative {false,true}) := by
-  unfold EquivSupport Sat Equivalent Weaker Refine Allowed Alternative P Q
-  decide
+  refine ⟨?_, ?_, ?_⟩
+  · constructor
+    · refine ⟨0, ?_, ?_⟩
+      · change (0 : Fin 3) ∈ ({0,1,2} : Finset (Fin 3))
+        decide
+      · intro i hi
+        have he : i = false := Finset.mem_singleton.mp hi
+        subst i
+        simp [Alternative]
+    · apply (equivalent_pointwise _ P Q).mpr
+      intro w hw
+      have he : w = 0 := by
+        have h := hw.2 false (by simp)
+        simpa [Alternative] using h
+      subst w
+      unfold P Q
+      decide
+  · constructor
+    · refine ⟨2, ?_, ?_⟩
+      · change (2 : Fin 3) ∈ ({0,1,2} : Finset (Fin 3))
+        decide
+      · intro i hi
+        have he : i = true := Finset.mem_singleton.mp hi
+        subst i
+        simp [Alternative]
+    · apply (equivalent_pointwise _ P Q).mpr
+      intro w hw
+      have he : w = 2 := by
+        have h := hw.2 true (by simp)
+        simpa [Alternative] using h
+      subst w
+      unfold P Q
+      decide
+  · rintro ⟨w, hw⟩
+    have h0 : w = 0 := by
+      have h := hw.2 false (by simp)
+      simpa [Alternative] using h
+    have h2 : w = 2 := by
+      have h := hw.2 true (by simp)
+      simpa [Alternative] using h
+    exact (by decide : (0 : Fin 3) ≠ 2) (h0.symm.trans h2)
 
 theorem alternative_empty_fails :
     ¬ EquivSupport (Allowed {0,1,2}) Alternative ∅ P Q := by
@@ -626,8 +665,22 @@ theorem nontrivial_symmetric (g : Claim W) (b : A → Claim W)
 theorem nontrivial_alternatives_fail :
     ¬ NontrivialEquiv (Allowed {0,1,2}) Alternative {false} P Q ∧
     ¬ NontrivialEquiv (Allowed {0,1,2}) Alternative {true} P Q := by
-  unfold NontrivialEquiv EquivSupport Sat Equivalent Weaker Refine Allowed Alternative P Q Open
-  decide
+  constructor
+  · intro h
+    obtain ⟨w, hw, hp⟩ := h.2.1
+    have he : w = 0 := by
+      have h' := hw.2 false (by simp)
+      simpa [Alternative] using h'
+    exact hp he
+  · intro h
+    obtain ⟨w, hw, hn⟩ := h.2.2
+    have he : w = 2 := by
+      have h' := hw.2 true (by simp)
+      simpa [Alternative] using h'
+    subst w
+    apply hn
+    change (2 : Fin 3) ≠ 0
+    decide
 
 end OIT.TargetSensitivity
 
