@@ -6,6 +6,12 @@ on:
     paths:
       - '**.lean'
       - 'lean-toolchain'
+      - 'OIT_Comparative_Methodology_Manuscript_v7.md'
+      - 'OIT_v7_Independent_Review_Handoff.md'
+      - 'OIT_Target_Sensitivity_Axiom_Audit.md'
+      - 'OIT_v7_Target_Sensitivity_Literature_Audit.md'
+      - 'README.md'
+      - 'VERIFICATION.md'
       - 'OIT_Anselm_FOL_Export.json'
       - 'OIT_Anselm_Prover9_Comparison.py'
       - '.github/workflows/lean-verification.yml'
@@ -103,6 +109,12 @@ jobs:
           root = pathlib.Path.cwd()
           sources = sorted(root.glob("OIT*.lean"))
           required = [
+            "OIT_Comparative_Methodology_Manuscript_v7.md",
+            "OIT_v7_Independent_Review_Handoff.md",
+            "OIT_Target_Sensitivity_Axiom_Audit.md",
+            "OIT_v7_Target_Sensitivity_Literature_Audit.md",
+            "OIT_Comparative_Methodology_Manuscript_v6.md",
+            "OIT_v6_Independent_Review_Handoff.md",
             "OIT_Comparative_Methodology_Manuscript_v4.md",
             "OIT_v4_Final_Audit_and_Review_Handoff.md",
             "OIT_Comparative_Methodology_Manuscript_v5.md",
