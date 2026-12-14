@@ -73,7 +73,12 @@ jobs:
               echo "::error::$name failed compilation"
               status=1
             fi
-            tail -n 25 "$log"
+            if [[ "$name" == "OIT_Filioque_Target_Audit_Candidate.lean" ]]; then
+              cat "$log"
+            else
+              tail -n 25 "$log"
+            fi
+            grep -nE "error:|error\\(|sorryAx" "$log" || true
           done
           exit "$status"
       - name: Cross-check Lean FOL export against external input manifest
