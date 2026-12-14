@@ -2,7 +2,7 @@ name: Lean verification
 
 on:
   push:
-    branches: [main, 'audit/anselm-weaker-target-r']
+    branches: [main, 'audit/anselm-weaker-target-r', 'audit/act-potency-cycle-vii']
     paths:
       - '**.lean'
       - 'lean-toolchain'
