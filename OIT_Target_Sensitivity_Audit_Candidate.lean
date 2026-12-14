@@ -404,3 +404,244 @@ end OIT.TargetSensitivity
 #print axioms OIT.TargetSensitivity.strict_collapse_exact
 #print axioms OIT.TargetSensitivity.strict_same_open_example
 #print axioms OIT.TargetSensitivity.incomparable_same_open_example
+
+
+/-! Cycle VI-3: conditional equivalence and finite bridge catalogues.
+An equivalence bridge is live (nonempty restricted model class).
+Minimality means inclusion-minimal relative to a supplied finite pool,
+not minimum cardinality, independent warrant, or uniqueness.
+The unrestricted weakest semantic bridge is the biconditional itself:
+this is a characterization, not a justification for assuming it.
+The finite-minimum argument follows the existing BaselineSensitivity
+finite_minimal lemma, repeated for the standalone CI convention. -/
+namespace OIT.TargetSensitivity
+
+variable {W A : Type}
+
+def Mismatch (p q : Claim W) (w : W) : Prop :=
+  (p w ∧ ¬ q w) ∨ (q w ∧ ¬ p w)
+
+def Refine (g : Claim W) (b : A → Claim W) (s : Finset A) : Claim W :=
+  fun w => g w ∧ ∀ i ∈ s, b i w
+
+def EquivSupport (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) : Prop :=
+  Sat (Refine g b s) ∧ Equivalent (Refine g b s) p q
+
+def MinimalEquiv (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) : Prop :=
+  EquivSupport g b s p q ∧
+    ∀ t : Finset A, t ⊂ s → ¬ EquivSupport g b t p q
+
+theorem mismatch_exact (g p q : Claim W) :
+    ¬ Equivalent g p q ↔ ∃ w, g w ∧ Mismatch p q w := by
+  classical
+  constructor
+  · intro hn
+    by_cases h : Weaker g p q
+    · have hr : ¬ Weaker g q p := fun hq => hn ⟨h, hq⟩
+      obtain ⟨w, hw, hp, hq⟩ := (not_weaker_exact g q p).mp hr
+      exact ⟨w, hw, Or.inl ⟨hp, hq⟩⟩
+    · obtain ⟨w, hw, hq, hp⟩ := (not_weaker_exact g p q).mp h
+      exact ⟨w, hw, Or.inr ⟨hq, hp⟩⟩
+  · rintro ⟨w, hw, hm⟩ he
+    rcases hm with ⟨hp, hq⟩ | ⟨hq, hp⟩
+    · exact hq (he.2 w hw hp)
+    · exact hp (he.1 w hw hq)
+
+theorem bridge_weakest_exact (g a p q : Claim W) :
+    Equivalent (Restricted g a) p q ↔
+      Weaker g (fun w => p w ↔ q w) a := by
+  constructor
+  · intro h w hg ha
+    exact (equivalent_pointwise _ p q).mp h w ⟨hg, ha⟩
+  · intro h
+    apply (equivalent_pointwise _ p q).mpr
+    intro w hw
+    exact h w hw.1 hw.2
+
+theorem bridge_live_exists (g p q : Claim W) :
+    (∃ a : Claim W, Sat (Restricted g a) ∧ Equivalent (Restricted g a) p q) ↔
+      ∃ w, g w ∧ (p w ↔ q w) := by
+  constructor
+  · rintro ⟨a, ⟨w, hw⟩, he⟩
+    exact ⟨w, hw.1, (equivalent_pointwise _ p q).mp he w hw⟩
+  · rintro ⟨w, hw, he⟩
+    refine ⟨fun v => p v ↔ q v, ⟨w, hw, he⟩, ?_⟩
+    exact (bridge_weakest_exact g _ p q).mpr (fun _ _ h => h)
+
+theorem refine_antitone (g : Claim W) (b : A → Claim W)
+    (s t : Finset A) (h : s ⊆ t) :
+    Entails (Refine g b t) (Refine g b s) :=
+  fun _ hw => ⟨hw.1, fun i hi => hw.2 i (h hi)⟩
+
+theorem support_exact_cover (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) :
+    EquivSupport g b s p q ↔
+      Sat (Refine g b s) ∧
+      ∀ w, g w → Mismatch p q w → ∃ i ∈ s, ¬ b i w := by
+  classical
+  constructor
+  · rintro ⟨hl, he⟩
+    refine ⟨hl, ?_⟩
+    intro w hw hm
+    by_contra hn
+    have hb : ∀ i ∈ s, b i w := by
+      intro i hi
+      by_contra h
+      exact hn ⟨i, hi, h⟩
+    exact ((mismatch_exact _ p q).mpr ⟨w, ⟨hw, hb⟩, hm⟩) he
+  · rintro ⟨hl, hc⟩
+    refine ⟨hl, ?_⟩
+    by_contra hn
+    obtain ⟨w, hw, hm⟩ := (mismatch_exact _ p q).mp hn
+    obtain ⟨i, hi, hni⟩ := hc w hw.1 hm
+    exact hni (hw.2 i hi)
+
+theorem support_transfer_if_live (g : Claim W) (b : A → Claim W)
+    (s t : Finset A) (p q : Claim W) (h : s ⊆ t)
+    (hs : EquivSupport g b s p q) (hl : Sat (Refine g b t)) :
+    EquivSupport g b t p q := by
+  refine ⟨hl, ?_⟩
+  apply (equivalent_pointwise _ p q).mpr
+  intro w hw
+  exact (equivalent_pointwise _ p q).mp hs.2 w
+    (refine_antitone g b s t h w hw)
+
+theorem minimal_equiv_exists (g : Claim W) (b : A → Claim W)
+    (pool : Finset A) (p q : Claim W) (hp : EquivSupport g b pool p q) :
+    ∃ s : Finset A, s ⊆ pool ∧ MinimalEquiv g b s p q := by
+  classical
+  have hex : ∃ n : ℕ, ∃ s : Finset A, s ⊆ pool ∧
+      EquivSupport g b s p q ∧ s.card = n :=
+    ⟨pool.card, pool, fun _ ha => ha, hp, rfl⟩
+  obtain ⟨s, hs, he, hc⟩ := Nat.find_spec hex
+  refine ⟨s, hs, he, ?_⟩
+  intro t ht hpt
+  have hle : Nat.find hex ≤ t.card :=
+    Nat.find_min' hex ⟨t, fun a ha => hs (ht.subset ha), hpt, rfl⟩
+  have hlt := Finset.card_lt_card ht
+  rw [hc] at hlt
+  exact (Nat.not_lt_of_ge hle) hlt
+
+theorem minimal_equiv_countermodels (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) :
+    MinimalEquiv g b s p q ↔ EquivSupport g b s p q ∧
+      ∀ t : Finset A, t ⊂ s → ∃ w, Refine g b t w ∧ Mismatch p q w := by
+  classical
+  constructor
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht
+    obtain ⟨w, hw⟩ := hs.1
+    apply (mismatch_exact _ p q).mp
+    intro he
+    exact hm t ht ⟨⟨w, refine_antitone g b t s ht.subset w hw⟩, he⟩
+  · rintro ⟨hs, hm⟩
+    refine ⟨hs, ?_⟩
+    intro t ht he
+    exact (mismatch_exact _ p q).mpr (hm t ht) he.2
+
+-- A private mismatch witness for each indispensable bridge: all other
+-- selected bridges hold there; this bridge excludes that interpretation.
+theorem minimal_private_witness (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) (hm : MinimalEquiv g b s p q)
+    (i : A) (hi : i ∈ s) :
+    ∃ w, g w ∧ Mismatch p q w ∧ ¬ b i w ∧
+      ∀ j ∈ s, j ≠ i → b j w := by
+  classical
+  obtain ⟨w, hw, hmis⟩ :=
+    ((minimal_equiv_countermodels g b s p q).mp hm).2
+      (s.erase i) (Finset.erase_ssubset hi)
+  have hn : ¬ b i w := by
+    intro hb
+    have hs : Refine g b s w := by
+      refine ⟨hw.1, ?_⟩
+      intro j hj
+      by_cases he : j = i
+      · subst j
+        exact hb
+      · exact hw.2 j (Finset.mem_erase.mpr ⟨he, hj⟩)
+    exact (mismatch_exact _ p q).mpr ⟨w, hs, hmis⟩ hm.1.2
+  exact ⟨w, hw.1, hmis, hn, fun j hj hji =>
+    hw.2 j (Finset.mem_erase.mpr ⟨hji, hj⟩)⟩
+
+theorem private_witnesses_minimal (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) (hs : EquivSupport g b s p q)
+    (hp : ∀ i ∈ s, ∃ w, g w ∧ Mismatch p q w ∧ ¬ b i w ∧
+      ∀ j ∈ s, j ≠ i → b j w) :
+    MinimalEquiv g b s p q := by
+  classical
+  apply (minimal_equiv_countermodels g b s p q).mpr
+  refine ⟨hs, ?_⟩
+  intro t ht
+  have hns : ¬ s ⊆ t := by
+    intro h
+    exact (not_le_of_gt (show t < s from ht)) (show s ≤ t from h)
+  have hex : ∃ i, i ∈ s ∧ i ∉ t := by
+    by_contra hn
+    apply hns
+    intro i hi
+    by_contra hit
+    exact hn ⟨i, hi, hit⟩
+  obtain ⟨i, hi, hit⟩ := hex
+  obtain ⟨w, hw, hmis, _, hall⟩ := hp i hi
+  refine ⟨w, ⟨hw, ?_⟩, hmis⟩
+  intro j hj
+  exact hall j (ht.subset hj) (fun he => hit (he ▸ hj))
+
+-- Multiple inclusion-minimal alternatives need not be compatible.
+-- With P and Q from VI-1, one bridge keeps only world 0, the other
+-- keeps only world 2. Each excludes the mismatch world 1.
+def Alternative (i : Bool) (w : Fin 3) : Prop :=
+  if i then w = 2 else w = 0
+
+theorem alternative_live_supports :
+    EquivSupport (Allowed {0,1,2}) Alternative {false} P Q ∧
+    EquivSupport (Allowed {0,1,2}) Alternative {true} P Q ∧
+    ¬ Sat (Refine (Allowed {0,1,2}) Alternative {false,true}) := by
+  unfold EquivSupport Sat Equivalent Weaker Refine Allowed Alternative P Q
+  decide
+
+theorem alternative_empty_fails :
+    ¬ EquivSupport (Allowed {0,1,2}) Alternative ∅ P Q := by
+  unfold EquivSupport Sat Equivalent Weaker Refine Allowed Alternative P Q
+  decide
+
+-- The stronger nontrivial condition keeps both truth polarities alive,
+-- not merely a single common truth value.
+def NontrivialEquiv (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) : Prop :=
+  EquivSupport g b s p q ∧ Open (Refine g b s) p
+
+theorem nontrivial_symmetric (g : Claim W) (b : A → Claim W)
+    (s : Finset A) (p q : Claim W) :
+    NontrivialEquiv g b s p q ↔ NontrivialEquiv g b s q p := by
+  constructor
+  · rintro ⟨⟨hl, he⟩, ho⟩
+    exact ⟨⟨hl, he.2, he.1⟩, (equivalent_verdicts _ p q he).2.2.mp ho⟩
+  · rintro ⟨⟨hl, he⟩, ho⟩
+    exact ⟨⟨hl, he.2, he.1⟩, (equivalent_verdicts _ q p he).2.2.mp ho⟩
+
+theorem nontrivial_alternatives_fail :
+    ¬ NontrivialEquiv (Allowed {0,1,2}) Alternative {false} P Q ∧
+    ¬ NontrivialEquiv (Allowed {0,1,2}) Alternative {true} P Q := by
+  unfold NontrivialEquiv EquivSupport Sat Equivalent Weaker Refine Allowed Alternative P Q Open
+  decide
+
+end OIT.TargetSensitivity
+
+#print axioms OIT.TargetSensitivity.mismatch_exact
+#print axioms OIT.TargetSensitivity.bridge_weakest_exact
+#print axioms OIT.TargetSensitivity.bridge_live_exists
+#print axioms OIT.TargetSensitivity.refine_antitone
+#print axioms OIT.TargetSensitivity.support_exact_cover
+#print axioms OIT.TargetSensitivity.support_transfer_if_live
+#print axioms OIT.TargetSensitivity.minimal_equiv_exists
+#print axioms OIT.TargetSensitivity.minimal_equiv_countermodels
+#print axioms OIT.TargetSensitivity.minimal_private_witness
+#print axioms OIT.TargetSensitivity.private_witnesses_minimal
+#print axioms OIT.TargetSensitivity.alternative_live_supports
+#print axioms OIT.TargetSensitivity.alternative_empty_fails
+#print axioms OIT.TargetSensitivity.nontrivial_symmetric
+#print axioms OIT.TargetSensitivity.nontrivial_alternatives_fail
