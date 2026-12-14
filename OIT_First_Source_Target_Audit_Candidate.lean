@@ -255,7 +255,7 @@ theorem global_on_uniqueness (m : Model) (h : UniqueRoot m) :
     GlobalRoot m ↔ BridgeOmega m :=
   ⟨global_coverage m, fun hc => (global_exact m).mpr ⟨h, hc⟩⟩
 
-def fork : Model where
+abbrev fork : Model where
   D := Fin 3
   R := fun x y => x ≠ 2 ∧ y = 2
   sphere := fun _ => True
@@ -270,12 +270,12 @@ theorem fork_basis : Basis fork := by
   · intro x y _
     exact ⟨trivial, trivial⟩
   · intro x hx
-    exact ⟨0, by decide, hx⟩
+    exact ⟨(0 : Fin 3), (by decide : (0 : Fin 3) ≠ 2), hx⟩
 
-theorem fork_root_exact (x : fork.D) : Root fork x ↔ x ≠ 2 := by
+theorem fork_root_exact (x : Fin 3) : Root fork x ↔ x ≠ 2 := by
   constructor
   · intro h he
-    exact h.2 ⟨0, by decide, he⟩
+    exact h.2 ⟨(0 : Fin 3), (by decide : (0 : Fin 3) ≠ 2), he⟩
   · intro h
     refine ⟨trivial, ?_⟩
     rintro ⟨y, hy⟩
@@ -284,25 +284,25 @@ theorem fork_root_exact (x : fork.D) : Root fork x ↔ x ≠ 2 := by
 theorem fork_coverage : BridgeOmega fork := by
   intro x _
   by_cases h : x = 2
-  · have hr := (fork_root_exact 0).mpr (by decide)
-    exact ⟨0, hr.1, hr.2, Or.inr ⟨by decide, h⟩⟩
+  · have hr := (fork_root_exact 0).mpr (by decide : (0 : Fin 3) ≠ 2)
+    exact ⟨0, hr.1, hr.2, Or.inr ⟨(by decide : (0 : Fin 3) ≠ 2), h⟩⟩
   · have hr := (fork_root_exact x).mpr h
     exact ⟨x, hr.1, hr.2, Or.inl rfl⟩
 
 theorem fork_not_unique : ¬ UniqueRoot fork := by
   intro h
   have h01 := h.2 0 1 ((fork_root_exact 0).mpr (by decide))
-    ((fork_root_exact 1).mpr (by decide))
+    ((fork_root_exact 1).mpr (by decide : (1 : Fin 3) ≠ 2))
   exact (by decide : (0 : Fin 3) ≠ 1) h01
 
-def isolated : Model where
+abbrev isolated : Model where
   D := Nat
   R := fun x y => 0 < y ∧ y < x
   sphere := fun _ => True
   marker := fun y => 0 < y
 
 theorem isolated_basis : Basis isolated := by
-  refine ⟨⟨?_, ?_, ?_, ⟨0, trivial⟩⟩, ⟨1, by decide⟩, ?_⟩
+  refine ⟨⟨?_, ?_, ?_, ⟨0, trivial⟩⟩, ⟨(1 : Nat), (by decide : 0 < (1 : Nat))⟩, ?_⟩
   · intro x h
     exact Nat.lt_irrefl x h.2
   · intro x y z hxy hyz
