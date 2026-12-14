@@ -1331,3 +1331,151 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.weak_cp2_countermodel
 #print axioms OIT.AnselmPublishedInputs.weak_mixed_countermodel
 #print axioms OIT.AnselmPublishedInputs.weak_all_real_no_unique
+
+
+/-! VI-6A: exact target-alignment conditions on the original guarded
+signature. These are semantic conditions, not independently warranted
+premises; in particular some conditions explicitly mention existence.
+No claim that the original authors omitted their uniqueness premise. -/
+namespace OIT.AnselmPublishedInputs
+
+variable {D : Type}
+
+def UniformMaxReal (m : Signature D) : Prop :=
+  ∀ x y, Max m x → Max m y →
+    m.ex1 m.existence x → m.ex1 m.existence y
+
+theorem common_denotes_weak_exact (m : Signature D) :
+    CommonGoal m ↔ Denotes m ∧ WeakGoal m := by
+  constructor
+  · rintro ⟨x, hx, he⟩
+    exact ⟨⟨x, hx⟩, ⟨x, hx.1, he⟩⟩
+  · rintro ⟨⟨x, hx⟩, ⟨y, hy, he⟩⟩
+    have h : y = x := hx.2 y hy
+    subst y
+    exact ⟨x, hx, he⟩
+
+theorem weak_implies_cp2 (m : Signature D) (hb : CBackground m) :
+    WeakGoal m → CP2 m :=
+  fun h => (weak_cp2_exact m hb).mpr (fun _ => h)
+
+theorem common_cp2_mismatch_exact (m : Signature D)
+    (hb : CBackground m) :
+    (CP2 m ∧ ¬ CommonGoal m) ↔ ¬ Denotes m := by
+  constructor
+  · rintro ⟨hc, hn⟩ hu
+    exact hn ((c_goal_exact m hb).mp ((c_p2_exact m hb).mp hc hu))
+  · intro hn
+    exact ⟨(weak_cp2_exact m hb).mpr (fun hu => False.elim (hn hu)),
+      fun h => hn (common_denotes_weak_exact m |>.mp h).1⟩
+
+theorem common_cp2_equiv_exact (m : Signature D)
+    (hb : CBackground m) :
+    (CommonGoal m ↔ CP2 m) ↔ Denotes m := by
+  classical
+  constructor
+  · intro he
+    by_contra hn
+    have h := (common_cp2_mismatch_exact m hb).mpr hn
+    exact h.2 (he.mpr h.1)
+  · intro hu
+    exact ⟨fun h => weak_implies_cp2 m hb
+      ((common_denotes_weak_exact m).mp h).2,
+      fun h => (c_goal_exact m hb).mp ((c_p2_exact m hb).mp h hu)⟩
+
+theorem common_weak_equiv_exact (m : Signature D) :
+    (CommonGoal m ↔ WeakGoal m) ↔ (WeakGoal m → Denotes m) := by
+  constructor
+  · intro h hr
+    exact ((common_denotes_weak_exact m).mp (h.mpr hr)).1
+  · intro h
+    exact ⟨fun hq => ((common_denotes_weak_exact m).mp hq).2,
+      fun hr => (common_denotes_weak_exact m).mpr ⟨h hr, hr⟩⟩
+
+theorem weak_double_equiv_exact (m : Signature D)
+    (hb : CBackground m) (hp : P1 m) :
+    (WeakGoal m ↔ P2Double m) ↔ UniformMaxReal m := by
+  constructor
+  · intro h x y hx hy he
+    exact (double_exact m hb.1).mp (h.mp ⟨x, hx, he⟩) y hy
+  · intro hu
+    refine ⟨?_, weak_double_entails m hb hp⟩
+    rintro ⟨x, hx, he⟩
+    exact (double_exact m hb.1).mpr (fun y hy => hu x y hx hy he)
+
+theorem weak_cp2_equiv_exact (m : Signature D) (hb : CBackground m) :
+    (WeakGoal m ↔ CP2 m) ↔ (¬ Denotes m → WeakGoal m) := by
+  classical
+  constructor
+  · intro h hn
+    exact h.mpr ((weak_cp2_exact m hb).mpr (fun hu => False.elim (hn hu)))
+  · intro h
+    refine ⟨weak_implies_cp2 m hb, ?_⟩
+    intro hc
+    by_cases hu : Denotes m
+    · exact (weak_cp2_exact m hb).mp hc hu
+    · exact h hu
+
+theorem double_cp2_equiv_exact (m : Signature D) (hb : CBackground m) :
+    (P2Double m ↔ CP2 m) ↔ (¬ Denotes m → AllMaxReal m) := by
+  classical
+  constructor
+  · intro h hn
+    exact (double_exact m hb.1).mp (h.mpr
+      ((weak_cp2_exact m hb).mpr (fun hu => False.elim (hn hu))))
+  · intro h
+    refine ⟨weak_double_implies_cp2 m hb, ?_⟩
+    intro hc
+    by_cases hu : Denotes m
+    · exact common_implies_double m
+        ((c_goal_exact m hb).mp ((c_p2_exact m hb).mp hc hu))
+    · exact (double_exact m hb.1).mpr (h hu)
+
+theorem all_four_equiv_exact (m : Signature D)
+    (hb : CBackground m) (hp : P1 m) :
+    ((CommonGoal m ↔ P2Double m) ∧
+      (P2Double m ↔ WeakGoal m) ∧ (WeakGoal m ↔ CP2 m)) ↔ Denotes m := by
+  constructor
+  · rintro ⟨h1, h2, h3⟩
+    exact (common_cp2_equiv_exact m hb).mp (h1.trans (h2.trans h3))
+  · intro hu
+    have h := (double_with_denotation_exact m hb.1 hu).symm
+    have h' := common_weak_equiv_exact m |>.mpr (fun _ => hu)
+    exact ⟨h, h.symm.trans h', h'.symm.trans
+      ((common_cp2_equiv_exact m hb).mpr hu)⟩
+
+theorem lemma2_denotation_on_base (m : Signature D)
+    (hb : CBackground m) (hp : P1 m) :
+    CLemma2 m ↔ Denotes m :=
+  ⟨fun h => (c_lemma2_exact m hb.2.2.2).mp h hp,
+    fun h => (c_lemma2_exact m hb.2.2.2).mpr (fun _ => h)⟩
+
+-- Pairwise restoration does not imply full alignment:
+-- all maximal objects exist but no unique maximal object exists.
+theorem pairwise_not_full_alignment :
+    ∃ m : Signature Bool, CBackground m ∧ P1 m ∧
+      (P2Double m ↔ WeakGoal m) ∧ (WeakGoal m ↔ CP2 m) ∧
+      ¬ (CommonGoal m ↔ CP2 m) := by
+  let real : Bool → Prop := fun _ => True
+  let m := WeakModel real
+  have hb : CBackground m := weak_model_background real
+  have hp : P1 m := weak_model_p1 real
+  have hr : WeakGoal m := (weak_model_goal_exact real).mpr ⟨false, trivial⟩
+  have hd : P2Double m := (weak_model_double_exact real).mpr (fun _ => trivial)
+  exact ⟨m, hb, hp, ⟨fun _ => hr, fun _ => hd⟩,
+    ⟨weak_implies_cp2 m hb, fun _ => hr⟩,
+    fun h => weak_model_no_denotation real ((common_cp2_equiv_exact m hb).mp h)⟩
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.common_denotes_weak_exact
+#print axioms OIT.AnselmPublishedInputs.weak_implies_cp2
+#print axioms OIT.AnselmPublishedInputs.common_cp2_mismatch_exact
+#print axioms OIT.AnselmPublishedInputs.common_cp2_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.common_weak_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.weak_double_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.weak_cp2_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.double_cp2_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.all_four_equiv_exact
+#print axioms OIT.AnselmPublishedInputs.lemma2_denotation_on_base
+#print axioms OIT.AnselmPublishedInputs.pairwise_not_full_alignment
