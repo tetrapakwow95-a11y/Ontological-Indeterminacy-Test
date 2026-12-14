@@ -447,7 +447,7 @@ theorem iso_base : LocalBase isolatedCModel isoC isoN := by
       exact ⟨trivial, trivial⟩
     · intro x hx
       exact ⟨x+1, hx, Nat.lt_succ_self x⟩
-  refine ⟨hb, fun _ => trivial, ⟨(1 : Nat), by decide⟩, fun _ => Iff.rfl, ?_⟩
+  refine ⟨hb, fun _ => trivial, ⟨(1 : Nat), (by decide : (1 : Nat) ≠ 0)⟩, fun _ => Iff.rfl, ?_⟩
   intro x hx
   exact ⟨x+1, Nat.pos_of_ne_zero hx, Nat.lt_succ_self x⟩
 
@@ -468,10 +468,9 @@ theorem mixed_not_independent : ¬ IndependentNecessary regress mixedN := by
   exact hx (regress_every_derived x)
 
 theorem pair_common : Common pair pairC pairN := by
-  obtain ⟨y, hy, hi⟩ := positive_target
-  have he : y = false := hy
-  subst y
-  exact ⟨false, ⟨hy, hi⟩, fun x hx => ⟨rfl, hx⟩⟩
+  refine ⟨false, ⟨rfl, ?_⟩, fun x hx => ⟨rfl, hx⟩⟩
+  rintro ⟨y, hy⟩
+  exact Bool.noConfusion hy.2
 
 theorem strict_chain_witnesses :
     (∃ (m : Model) (C N : m.D → Prop),
