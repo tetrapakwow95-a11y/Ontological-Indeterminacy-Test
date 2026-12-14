@@ -202,8 +202,13 @@ theorem split_covered : Covered split := by
   decide
 
 theorem split_local_functional : FatherFunctional split ∧ SonFunctional split := by
-  unfold FatherFunctional SonFunctional FatherPart SonPart Active
-  decide
+  constructor
+  · unfold FatherFunctional FatherPart Active
+    intro p q
+    fin_cases p <;> fin_cases q <;> decide
+  · unfold SonFunctional SonPart Active
+    intro p q
+    fin_cases p <;> fin_cases q <;> decide
 
 theorem single_witness : SingleJoint single := by
   unfold SingleJoint JointAt Active
@@ -218,8 +223,13 @@ theorem orphan_not_covered : ¬ Covered orphan := by
   decide
 
 theorem orphan_local_functional : FatherFunctional orphan ∧ SonFunctional orphan := by
-  unfold FatherFunctional SonFunctional FatherPart SonPart Active
-  decide
+  constructor
+  · unfold FatherFunctional FatherPart Active
+    intro p q
+    fin_cases p <;> fin_cases q <;> decide
+  · unfold SonFunctional SonPart Active
+    intro p q
+    fin_cases p <;> fin_cases q <;> decide
 
 theorem twice_joint : Joint twiceJoint := by
   unfold Joint JointAt Active
@@ -243,8 +253,18 @@ theorem father_extra_covered : Covered fatherExtra := by
 
 theorem father_extra_asym :
     ¬ FatherFunctional fatherExtra ∧ SonFunctional fatherExtra := by
-  unfold FatherFunctional SonFunctional FatherPart SonPart Active
-  decide
+  constructor
+  · intro h
+    have hp : FatherPart fatherExtra (3 : Fin 5) := by
+      unfold FatherPart Active
+      decide
+    have hq : FatherPart fatherExtra (4 : Fin 5) := by
+      unfold FatherPart Active
+      decide
+    exact (by decide : (3 : Fin 5) ≠ 4) (h 3 4 hp hq)
+  · unfold SonFunctional SonPart Active
+    intro p q
+    fin_cases p <;> fin_cases q <;> decide
 
 theorem strict_hierarchy :
     (∃ m : Signature (Fin 5), Base m ∧ ¬ Joint m) ∧
