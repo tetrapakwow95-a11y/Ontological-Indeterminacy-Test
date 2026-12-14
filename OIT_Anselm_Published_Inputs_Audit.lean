@@ -1184,3 +1184,150 @@ end OIT.AnselmPublishedInputs
 #print axioms OIT.AnselmPublishedInputs.prime_strict_at_empty_max
 #print axioms OIT.AnselmPublishedInputs.revised_missing_connected
 #print axioms OIT.AnselmPublishedInputs.revised_missing_double
+
+
+/-! Target-sensitivity experiment for manuscript v6 §§3.5–3.6.
+Keep CBackground and P1; neither CLemma2 nor Connected is assumed.
+Use the original definitions and exactness theorems above. -/
+namespace OIT.AnselmPublishedInputs
+
+def WeakGoal (m : Signature D) : Prop :=
+  ∃ x, Max m x ∧ m.ex1 m.existence x
+
+theorem weak_double_entails (m : Signature D) (hb : CBackground m)
+    (hp : P1 m) (hd : P2Double m) : WeakGoal m := by
+  obtain ⟨x, hx⟩ := hp
+  exact ⟨x, hx, (double_exact m hb.1).mp hd x hx⟩
+
+theorem weak_cp2_exact (m : Signature D) (hb : CBackground m) :
+    CP2 m ↔ (Denotes m → WeakGoal m) := by
+  constructor
+  · intro hc hu
+    obtain ⟨x, hx, he⟩ := (c_goal_exact m hb).mp ((c_p2_exact m hb).mp hc hu)
+    exact ⟨x, hx.1, he⟩
+  · intro hr
+    apply (c_p2_exact m hb).mpr
+    intro hu
+    obtain ⟨x, hx⟩ := hu
+    obtain ⟨y, hy, he⟩ := hr ⟨x, hx⟩
+    have eq : y = x := hx.2 y hy
+    subst y
+    exact (c_goal_exact m hb).mpr ⟨x, hx, he⟩
+
+theorem weak_double_implies_cp2 (m : Signature D) (hb : CBackground m) :
+    P2Double m → CP2 m := by
+  intro hd
+  apply (weak_cp2_exact m hb).mpr
+  rintro ⟨x, hx⟩
+  exact ⟨x, hx.1, (double_exact m hb.1).mp hd x hx.1⟩
+
+-- Two objects; both conceivable and maximal; empty greater-than slice;
+-- actual equality on the identity slice; canonical descriptions.
+-- The independent existence slice is parameterized by real.
+def WeakRaw (real : Bool → Prop) : Signature Bool where
+  obj := fun _ => True
+  rel1 := fun _ => True
+  ex1 := fun r x => r = false ∨ real x
+  ex2 := fun r x y => r = true ∧ x = y
+  isThe := fun _ _ => False
+  noneGreater := false
+  conceivable := false
+  greaterThan := false
+  existence := true
+  identity := true
+
+def WeakModel (real : Bool → Prop) : Signature Bool :=
+  Normalized (WeakRaw real)
+
+theorem weak_model_background (real : Bool → Prop) :
+    CBackground (WeakModel real) := by
+  have hb : Bridge (WeakRaw real) := by
+    intro x y _
+    simp [WeakRaw]
+  refine ⟨?_, trivial, normalized_unique_ex (WeakRaw real) hb, hb⟩
+  change DefMax (WeakRaw real)
+  intro x _
+  simp [WeakRaw, GW]
+
+theorem weak_model_max (real : Bool → Prop) (x : Bool) :
+    Max (WeakModel real) x :=
+  ⟨trivial, Or.inl rfl⟩
+
+theorem weak_model_p1 (real : Bool → Prop) : P1 (WeakModel real) :=
+  ⟨false, weak_model_max real false⟩
+
+theorem weak_model_no_denotation (real : Bool → Prop) :
+    ¬ Denotes (WeakModel real) := by
+  rintro ⟨x, hx⟩
+  exact Bool.noConfusion
+    ((hx.2 false (weak_model_max real false)).trans
+      (hx.2 true (weak_model_max real true)).symm)
+
+theorem weak_model_cp2 (real : Bool → Prop) : CP2 (WeakModel real) :=
+  (weak_cp2_exact _ (weak_model_background real)).mpr
+    (fun h => False.elim (weak_model_no_denotation real h))
+
+theorem weak_model_goal_exact (real : Bool → Prop) :
+    WeakGoal (WeakModel real) ↔ ∃ x, real x := by
+  constructor
+  · rintro ⟨x, _, he⟩
+    exact ⟨x, by simpa [WeakModel, Normalized, WithDescription, WeakRaw] using he⟩
+  · rintro ⟨x, hx⟩
+    exact ⟨x, weak_model_max real x, Or.inr hx⟩
+
+theorem weak_model_double_exact (real : Bool → Prop) :
+    P2Double (WeakModel real) ↔ ∀ x, real x := by
+  rw [double_exact _ (weak_model_background real).1]
+  constructor
+  · intro h x
+    have he := h x (weak_model_max real x)
+    simpa [WeakModel, Normalized, WithDescription, WeakRaw] using he
+  · intro h x _
+    exact Or.inr (h x)
+
+theorem weak_cp2_countermodel :
+    ∃ m : Signature Bool, CBackground m ∧ P1 m ∧ CP2 m ∧
+      ¬ WeakGoal m ∧ ¬ P2Double m := by
+  let real : Bool → Prop := fun _ => False
+  refine ⟨WeakModel real, weak_model_background real, weak_model_p1 real,
+    weak_model_cp2 real, ?_, ?_⟩
+  · intro h
+    obtain ⟨_, hf⟩ := (weak_model_goal_exact real).mp h
+    exact hf
+  · intro h
+    exact (weak_model_double_exact real).mp h false
+
+theorem weak_mixed_countermodel :
+    ∃ m : Signature Bool, CBackground m ∧ P1 m ∧ CP2 m ∧
+      WeakGoal m ∧ ¬ P2Double m := by
+  let real : Bool → Prop := fun x => x = false
+  refine ⟨WeakModel real, weak_model_background real, weak_model_p1 real,
+    weak_model_cp2 real, (weak_model_goal_exact real).mpr ⟨false, rfl⟩, ?_⟩
+  intro h
+  exact Bool.noConfusion ((weak_model_double_exact real).mp h true)
+
+theorem weak_all_real_no_unique :
+    ∃ m : Signature Bool, CBackground m ∧ P1 m ∧ CP2 m ∧
+      P2Double m ∧ WeakGoal m ∧ ¬ CommonGoal m := by
+  let real : Bool → Prop := fun _ => True
+  refine ⟨WeakModel real, weak_model_background real, weak_model_p1 real,
+    weak_model_cp2 real, (weak_model_double_exact real).mpr (fun _ => trivial),
+    (weak_model_goal_exact real).mpr ⟨false, trivial⟩, ?_⟩
+  rintro ⟨x, hx, _⟩
+  exact weak_model_no_denotation real ⟨x, hx⟩
+
+end OIT.AnselmPublishedInputs
+
+#print axioms OIT.AnselmPublishedInputs.weak_double_entails
+#print axioms OIT.AnselmPublishedInputs.weak_cp2_exact
+#print axioms OIT.AnselmPublishedInputs.weak_double_implies_cp2
+#print axioms OIT.AnselmPublishedInputs.weak_model_background
+#print axioms OIT.AnselmPublishedInputs.weak_model_max
+#print axioms OIT.AnselmPublishedInputs.weak_model_p1
+#print axioms OIT.AnselmPublishedInputs.weak_model_no_denotation
+#print axioms OIT.AnselmPublishedInputs.weak_model_cp2
+#print axioms OIT.AnselmPublishedInputs.weak_model_goal_exact
+#print axioms OIT.AnselmPublishedInputs.weak_model_double_exact
+#print axioms OIT.AnselmPublishedInputs.weak_cp2_countermodel
+#print axioms OIT.AnselmPublishedInputs.weak_mixed_countermodel
+#print axioms OIT.AnselmPublishedInputs.weak_all_real_no_unique
