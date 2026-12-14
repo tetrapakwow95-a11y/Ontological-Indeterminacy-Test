@@ -285,8 +285,10 @@ theorem class_strict_exact (g p q : Claim W) :
     exact ⟨(class_le_exact g p q).mp (le_of_lt h),
       fun hr => (not_le_of_gt h) ((class_le_exact g q p).mpr hr)⟩
   · intro h
-    exact lt_of_le_not_le ((class_le_exact g p q).mpr h.1)
-      (fun hr => h.2 ((class_le_exact g q p).mp hr))
+    apply lt_of_le_of_ne ((class_le_exact g p q).mpr h.1)
+    intro he
+    apply h.2
+    exact (class_eq_exact g p q).mp he |>.2
 
 theorem not_weaker_exact (g p q : Claim W) :
     ¬ Weaker g p q ↔ Gap g q p := by
